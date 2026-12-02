@@ -13,6 +13,11 @@ struct ThumbnailView: View {
 
     @State private var image: NSImage?
     @State private var requestID: PHImageRequestID?
+    /// A foto cuja imagem está em `image`.
+    @State private var loadedID: String?
+
+    /// Muda quando a foto é editada no Fotos (por exemplo, ao salvar uma melhoria).
+    private var contentVersion: Int { library.contentVersions[asset.localIdentifier] ?? 0 }
 
     var body: some View {
         Color.clear
@@ -80,16 +85,23 @@ struct ThumbnailView: View {
                 Button("Ver detalhes", action: onShowDetail)
             }
             // A célula pode ser reaproveitada para outra foto quando o filtro ou a ordem mudam.
-            .task(id: asset.localIdentifier) {
+            // E a mesma foto pode mudar de imagem quando é editada.
+            .task(id: "\(asset.localIdentifier)|\(contentVersion)") {
                 cancel()
-                image = nil
+                // Na mesma foto, a imagem antiga fica até a nova chegar, para a célula não piscar.
+                if loadedID != asset.localIdentifier { image = nil }
+                loadedID = asset.localIdentifier
                 load()
             }
             .onDisappear(perform: cancel)
     }
 
     private func load() {
-        guard image == nil, requestID == nil else { return }
+        guard requestID == nil else { return }
+        // Depois de uma edição, o objeto guardado na grade está desatualizado: busca o atual.
+        let asset = contentVersion > 0
+            ? library.assets(withIdentifiers: [asset.localIdentifier]).first ?? asset
+            : asset
         let options = PHImageRequestOptions()
         options.deliveryMode = .opportunistic
         options.resizeMode = .fast

@@ -9,6 +9,10 @@ final class PhotoLibrary: NSObject, PHPhotoLibraryChangeObserver {
     /// Fotos da biblioteca, da mais recente para a mais antiga.
     private(set) var photos: PHFetchResult<PHAsset>?
 
+    /// Quantas vezes a imagem de cada foto mudou (edição salva ou desfeita) desde que o app abriu.
+    /// As miniaturas observam isto para se recarregar sem a grade inteira ser refeita.
+    private(set) var contentVersions: [String: Int] = [:]
+
     let imageManager = PHCachingImageManager()
     private var isObserving = false
 
@@ -69,6 +73,15 @@ final class PhotoLibrary: NSObject, PHPhotoLibraryChangeObserver {
         Task { @MainActor in
             guard let current = self.photos,
                   let details = changeInstance.changeDetails(for: current) else { return }
+            if details.hasIncrementalChanges, let changed = details.changedIndexes, !changed.isEmpty {
+                let before = details.fetchResultBeforeChanges
+                for index in changed where index < before.count {
+                    let asset = before.object(at: index)
+                    if changeInstance.changeDetails(for: asset)?.assetContentChanged == true {
+                        self.contentVersions[asset.localIdentifier, default: 0] += 1
+                    }
+                }
+            }
             // Só troca a lista quando fotos entram ou saem. Mudanças no conteúdo (por exemplo, o download
             // de uma foto do iCloud durante a análise) não justificam redesenhar todas as telas.
             if details.hasIncrementalChanges,
