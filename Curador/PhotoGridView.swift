@@ -23,6 +23,9 @@ struct PhotoGridView: View {
     @State private var albumName = ""
     @State private var feedback: Feedback?
     @State private var detail: DetailItem?
+    /// Texto de andamento enquanto as fotos são exportadas.
+    @State private var exportStatus: String?
+    @State private var failure: PresentedError?
 
     private let columns = [GridItem(.adaptive(minimum: 140, maximum: 220), spacing: 6)]
 
@@ -39,7 +42,8 @@ struct PhotoGridView: View {
                             isSelected: isSelecting && selection.contains(id),
                             score: scores[id],
                             critiqueScore: critiqueScores[id],
-                            onShowDetail: { detail = DetailItem(asset: asset) }
+                            onShowDetail: { detail = DetailItem(asset: asset) },
+                            onToggleFavorite: { setFavorite(!library.isFavorite(asset), for: [id]) }
                         )
                         // Só um gesto por modo: com os dois juntos, o clique simples espera para ver se vem o segundo.
                         .gesture(TapGesture(count: 2).onEnded { detail = DetailItem(asset: asset) }, including: isSelecting ? .none : .all)
@@ -93,6 +97,20 @@ struct PhotoGridView: View {
                 }
                 .disabled(selection.isEmpty)
                 .help("Criar álbum no Fotos com as fotos selecionadas")
+
+                Button("Favoritar", systemImage: "heart") { setFavorite(true, for: selection) }
+                    .disabled(selection.isEmpty)
+                    .help("Marcar as fotos selecionadas como favoritas no Fotos")
+
+                Button("Exportar", systemImage: "square.and.arrow.down") { exportToFolder() }
+                    .disabled(selection.isEmpty || exportStatus != nil)
+                    .help("Salvar as fotos selecionadas como JPEG em uma pasta")
+
+                Button("Enviar pelo WhatsApp", systemImage: "paperplane") { sendToWhatsApp() }
+                    .disabled(selection.isEmpty || exportStatus != nil || PhotoExporter.whatsAppURL == nil)
+                    .help(PhotoExporter.whatsAppURL == nil
+                        ? "O WhatsApp não está instalado neste Mac"
+                        : "Exporta as fotos selecionadas e abre no WhatsApp, que pergunta para quem enviar")
                 }
 
                 Button(isSelecting ? "Concluir" : "Selecionar") {
@@ -115,13 +133,15 @@ struct PhotoGridView: View {
         .alert(item: $feedback) { feedback in
             Alert(title: Text(feedback.title), message: Text(feedback.message))
         }
+        .errorAlert($failure)
         .sheet(item: $detail) { item in
             PhotoDetailView(asset: item.asset, initialAdjustments: adjustmentsFor?(item.id))
         }
     }
 
     private func subtitle(total: Int) -> String {
-        isSelecting ? String(localized: "\(selection.count) de \(total) selecionadas") : String(localized: "\(total) fotos")
+        if let exportStatus { return exportStatus }
+        return isSelecting ? String(localized: "\(selection.count) de \(total) selecionadas") : String(localized: "\(total) fotos")
     }
 
     private func toggle(_ id: String) {
@@ -129,6 +149,59 @@ struct PhotoGridView: View {
             selection.remove(id)
         } else {
             selection.insert(id)
+        }
+    }
+
+    /// As fotos selecionadas, como objetos da biblioteca.
+    private var selectedAssets: [PHAsset] { library.assets(withIdentifiers: selection) }
+
+    private func exportToFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = String(localized: "Exportar")
+        panel.message = String(localized: "Escolha a pasta onde salvar \(selection.count) foto(s)")
+        guard panel.runModal() == .OK, let folder = panel.url else { return }
+        let assets = selectedAssets
+        Task {
+            defer { exportStatus = nil }
+            do {
+                let urls = try await PhotoExporter.export(assets, to: folder) { done in
+                    exportStatus = String(localized: "Exportando \(done) de \(assets.count)…")
+                }
+                feedback = Feedback(
+                    title: String(localized: "Fotos exportadas"),
+                    message: String(localized: "\(urls.count) foto(s) salva(s) em “\(folder.lastPathComponent)”.")
+                )
+                NSWorkspace.shared.activateFileViewerSelecting(urls)
+            } catch {
+                failure = PresentedError(error, title: String(localized: "Não foi possível exportar"))
+            }
+        }
+    }
+
+    private func setFavorite(_ value: Bool, for identifiers: Set<String>) {
+        Task {
+            do {
+                try await library.setFavorite(value, for: identifiers)
+            } catch {
+                failure = PresentedError(error, title: String(localized: "Não foi possível alterar os favoritos"))
+            }
+        }
+    }
+
+    private func sendToWhatsApp() {
+        let assets = selectedAssets
+        Task {
+            defer { exportStatus = nil }
+            do {
+                _ = try await PhotoExporter.sendToWhatsApp(assets) { done in
+                    exportStatus = String(localized: "Preparando \(done) de \(assets.count) para o WhatsApp…")
+                }
+            } catch {
+                failure = PresentedError(error, title: String(localized: "Não foi possível enviar pelo WhatsApp"))
+            }
         }
     }
 

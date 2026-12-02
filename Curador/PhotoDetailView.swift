@@ -16,6 +16,7 @@ enum ScoreStyle {
 /// Foto ampliada com a nota explicada e as melhorias sugeridas, com antes e depois.
 struct PhotoDetailView: View {
     @Environment(FaceIndexer.self) private var indexer
+    @Environment(PhotoLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
 
     let asset: PHAsset
@@ -54,6 +55,17 @@ struct PhotoDetailView: View {
         showEnhanced && !options.isEmpty ? (enhanced ?? original) : original
     }
 
+    private func toggleFavorite() {
+        let value = !library.isFavorite(asset)
+        Task {
+            do {
+                try await library.setFavorite(value, for: [asset.localIdentifier])
+            } catch {
+                failure = PresentedError(error, title: String(localized: "Não foi possível alterar os favoritos"))
+            }
+        }
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             ZStack {
@@ -83,6 +95,11 @@ struct PhotoDetailView: View {
                 }
                 Divider()
                 HStack {
+                    Button(
+                        library.isFavorite(asset) ? "Remover dos favoritos" : "Favoritar",
+                        systemImage: library.isFavorite(asset) ? "heart.fill" : "heart"
+                    ) { toggleFavorite() }
+                    .help("Marca ou desmarca esta foto como favorita no Fotos")
                     Spacer()
                     Button("Fechar") { dismiss() }
                         .keyboardShortcut(.cancelAction)

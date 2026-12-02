@@ -131,6 +131,16 @@
         }
       }
     },
+    "%lld foto(s) salva(s) em “%@”.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photo(s) saved in “%@”."
+          }
+        }
+      }
+    },
     "%lld fotos": {
       "localizations": {
         "en": {
@@ -1043,12 +1053,32 @@
         }
       }
     },
+    "Enviar pelo WhatsApp": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send via WhatsApp"
+          }
+        }
+      }
+    },
     "Erro da API (%lld): %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "API error (%lld): %@"
+          }
+        }
+      }
+    },
+    "Escolha a pasta onde salvar %lld foto(s)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the folder to save %lld photo(s) in"
           }
         }
       }
@@ -1133,6 +1163,36 @@
         }
       }
     },
+    "Exporta as fotos selecionadas e abre no WhatsApp, que pergunta para quem enviar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exports the selected photos and opens them in WhatsApp, which asks who to send them to"
+          }
+        }
+      }
+    },
+    "Exportando %lld de %lld…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporting %lld of %lld…"
+          }
+        }
+      }
+    },
+    "Exportar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export"
+          }
+        }
+      }
+    },
     "Exposição": {
       "localizations": {
         "en": {
@@ -1143,12 +1203,32 @@
         }
       }
     },
+    "Favorita": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorite"
+          }
+        }
+      }
+    },
     "Favorita no Fotos": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Favorite in Photos"
+          }
+        }
+      }
+    },
+    "Favoritar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorite"
           }
         }
       }
@@ -1189,6 +1269,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Photos with any of the people, or only those with all of them together"
+          }
+        }
+      }
+    },
+    "Fotos exportadas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos exported"
           }
         }
       }
@@ -1309,6 +1399,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Light and color"
+          }
+        }
+      }
+    },
+    "Marca ou desmarca esta foto como favorita no Fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marks or unmarks this photo as a favorite in Photos"
+          }
+        }
+      }
+    },
+    "Marcar as fotos selecionadas como favoritas no Fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mark the selected photos as favorites in Photos"
           }
         }
       }
@@ -1464,6 +1574,16 @@
         }
       }
     },
+    "Nenhuma foto pôde ser exportada.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No photos could be exported."
+          }
+        }
+      }
+    },
     "Nitidez": {
       "localizations": {
         "en": {
@@ -1574,6 +1694,16 @@
         }
       }
     },
+    "Não foi possível alterar os favoritos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not change favorites"
+          }
+        }
+      }
+    },
     "Não foi possível carregar a foto original para edição.": {
       "localizations": {
         "en": {
@@ -1610,6 +1740,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Could not undo the edit"
+          }
+        }
+      }
+    },
+    "Não foi possível enviar pelo WhatsApp": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not send via WhatsApp"
+          }
+        }
+      }
+    },
+    "Não foi possível exportar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not export"
           }
         }
       }
@@ -1800,6 +1950,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Curador needs access to your Photos library to filter, score and organize your pictures."
+          }
+        }
+      }
+    },
+    "O WhatsApp não está instalado neste Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp is not installed on this Mac"
+          }
+        }
+      }
+    },
+    "O WhatsApp não está instalado neste Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp is not installed on this Mac."
           }
         }
       }
@@ -2076,6 +2246,16 @@
         }
       }
     },
+    "Preparando %lld de %lld para o WhatsApp…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing %lld of %lld for WhatsApp…"
+          }
+        }
+      }
+    },
     "Preparando %lld fotos…": {
       "localizations": {
         "en": {
@@ -2182,6 +2362,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove"
+          }
+        }
+      }
+    },
+    "Remover dos favoritos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from Favorites"
           }
         }
       }
@@ -2315,6 +2505,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Save"
+          }
+        }
+      }
+    },
+    "Salvar as fotos selecionadas como JPEG em uma pasta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save the selected photos as JPEG to a folder"
           }
         }
       }

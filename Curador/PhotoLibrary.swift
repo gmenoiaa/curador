@@ -13,6 +13,10 @@ final class PhotoLibrary: NSObject, PHPhotoLibraryChangeObserver {
     /// As miniaturas observam isto para se recarregar sem a grade inteira ser refeita.
     private(set) var contentVersions: [String: Int] = [:]
 
+    /// Favoritos que mudaram desde que o app abriu (aqui ou no Fotos).
+    /// Os objetos guardados nas grades não se atualizam sozinhos; isto vale mais que o `isFavorite` deles.
+    private(set) var favoriteChanges: [String: Bool] = [:]
+
     let imageManager = PHCachingImageManager()
     private var isObserving = false
 
@@ -61,6 +65,22 @@ final class PhotoLibrary: NSObject, PHPhotoLibraryChangeObserver {
         }
     }
 
+    func isFavorite(_ asset: PHAsset) -> Bool {
+        favoriteChanges[asset.localIdentifier] ?? asset.isFavorite
+    }
+
+    /// Marca ou desmarca as fotos como favoritas no Fotos.
+    func setFavorite(_ value: Bool, for identifiers: Set<String>) async throws {
+        let assets = assets(withIdentifiers: identifiers)
+        guard !assets.isEmpty else { return }
+        try await PHPhotoLibrary.shared().performChanges {
+            for asset in assets {
+                PHAssetChangeRequest(for: asset).isFavorite = value
+            }
+        }
+        for asset in assets { favoriteChanges[asset.localIdentifier] = value }
+    }
+
     private func startObservingAndLoad() {
         if !isObserving {
             PHPhotoLibrary.shared().register(self)
@@ -77,8 +97,14 @@ final class PhotoLibrary: NSObject, PHPhotoLibraryChangeObserver {
                 let before = details.fetchResultBeforeChanges
                 for index in changed where index < before.count {
                     let asset = before.object(at: index)
-                    if changeInstance.changeDetails(for: asset)?.assetContentChanged == true {
+                    let change = changeInstance.changeDetails(for: asset)
+                    if change?.assetContentChanged == true {
                         self.contentVersions[asset.localIdentifier, default: 0] += 1
+                    }
+                    // Só grava quando muda de fato, para não redesenhar as miniaturas à toa.
+                    if let now = change?.objectAfterChanges?.isFavorite,
+                       now != (self.favoriteChanges[asset.localIdentifier] ?? asset.isFavorite) {
+                        self.favoriteChanges[asset.localIdentifier] = now
                     }
                 }
             }

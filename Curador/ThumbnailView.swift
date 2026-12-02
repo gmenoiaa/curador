@@ -10,6 +10,8 @@ struct ThumbnailView: View {
     /// Nota do Claude, quando a foto já foi criticada.
     var critiqueScore: Float?
     var onShowDetail: () -> Void = {}
+    /// Marca ou desmarca a foto como favorita; sem isto, o menu não oferece a opção.
+    var onToggleFavorite: (() -> Void)?
 
     @State private var image: NSImage?
     @State private var requestID: PHImageRequestID?
@@ -78,11 +80,24 @@ struct ThumbnailView: View {
                         .accessibilityLabel("Nota do Claude \(ScoreStyle.text(critiqueScore))")
                 }
             }
+            .overlay(alignment: .bottomLeading) {
+                if library.isFavorite(asset) {
+                    Image(systemName: "heart.fill")
+                        .font(.caption)
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.7), radius: 2)
+                        .padding(7)
+                        .accessibilityLabel("Favorita")
+                }
+            }
             .contentShape(Rectangle())
             // Mantém o selo de nota como elemento próprio, sem tomar a miniatura inteira.
             .accessibilityElement(children: .contain)
             .contextMenu {
                 Button("Ver detalhes", action: onShowDetail)
+                if let onToggleFavorite {
+                    Button(library.isFavorite(asset) ? "Remover dos favoritos" : "Favoritar", action: onToggleFavorite)
+                }
             }
             // A célula pode ser reaproveitada para outra foto quando o filtro ou a ordem mudam.
             // E a mesma foto pode mudar de imagem quando é editada.
