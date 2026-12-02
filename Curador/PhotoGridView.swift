@@ -110,7 +110,7 @@ struct PhotoGridView: View {
                     .disabled(selection.isEmpty || exportStatus != nil || PhotoExporter.whatsAppURL == nil)
                     .help(PhotoExporter.whatsAppURL == nil
                         ? "O WhatsApp não está instalado neste Mac"
-                        : "Exporta as fotos selecionadas e abre no WhatsApp, que pergunta para quem enviar")
+                        : "Prepara as fotos selecionadas para enviar pelo WhatsApp")
                 }
 
                 Button(isSelecting ? "Concluir" : "Selecionar") {
@@ -131,7 +131,15 @@ struct PhotoGridView: View {
             Text("O álbum será criado no app Fotos com \(selection.count) foto(s).")
         }
         .alert(item: $feedback) { feedback in
-            Alert(title: Text(feedback.title), message: Text(feedback.message))
+            if feedback.opensWhatsApp {
+                Alert(
+                    title: Text(feedback.title), message: Text(feedback.message),
+                    primaryButton: .default(Text("Abrir o WhatsApp")) { PhotoExporter.openWhatsApp() },
+                    secondaryButton: .cancel(Text("Cancelar"))
+                )
+            } else {
+                Alert(title: Text(feedback.title), message: Text(feedback.message))
+            }
         }
         .errorAlert($failure)
         .sheet(item: $detail) { item in
@@ -196,8 +204,15 @@ struct PhotoGridView: View {
         Task {
             defer { exportStatus = nil }
             do {
-                _ = try await PhotoExporter.sendToWhatsApp(assets) { done in
+                let result = try await PhotoExporter.sendToWhatsApp(assets) { done in
                     exportStatus = String(localized: "Preparando \(done) de \(assets.count) para o WhatsApp…")
+                }
+                if result.needsPaste {
+                    feedback = Feedback(
+                        title: String(localized: "\(result.count) fotos copiadas"),
+                        message: String(localized: "O WhatsApp só recebe uma foto por vez quando ela é aberta direto. Abra a conversa e cole com ⌘V para enviar todas juntas."),
+                        opensWhatsApp: true
+                    )
                 }
             } catch {
                 failure = PresentedError(error, title: String(localized: "Não foi possível enviar pelo WhatsApp"))
@@ -230,6 +245,7 @@ private struct Feedback: Identifiable {
     let id = UUID()
     let title: String
     let message: String
+    var opensWhatsApp = false
 }
 
 private struct DetailItem: Identifiable {

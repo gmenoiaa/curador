@@ -151,6 +151,16 @@
         }
       }
     },
+    "%lld fotos copiadas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photos copied"
+          }
+        }
+      }
+    },
     "%lld fotos tratadas": {
       "localizations": {
         "en": {
@@ -377,6 +387,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open Settings…"
+          }
+        }
+      }
+    },
+    "Abrir o WhatsApp": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open WhatsApp"
           }
         }
       }
@@ -1159,16 +1179,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aesthetics"
-          }
-        }
-      }
-    },
-    "Exporta as fotos selecionadas e abre no WhatsApp, que pergunta para quem enviar": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exports the selected photos and opens them in WhatsApp, which asks who to send them to"
           }
         }
       }
@@ -1974,6 +1984,16 @@
         }
       }
     },
+    "O WhatsApp só recebe uma foto por vez quando ela é aberta direto. Abra a conversa e cole com ⌘V para enviar todas juntas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WhatsApp only takes one photo at a time when it is opened directly. Open the chat and paste with ⌘V to send them all together."
+          }
+        }
+      }
+    },
     "O banco do Fotos tem um formato que o Curador não reconhece (%@). Pode ter mudado nesta versão do macOS.": {
       "localizations": {
         "en": {
@@ -2242,6 +2262,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Low sharpness"
+          }
+        }
+      }
+    },
+    "Prepara as fotos selecionadas para enviar pelo WhatsApp": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prepares the selected photos to send via WhatsApp"
           }
         }
       }

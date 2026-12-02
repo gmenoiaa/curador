@@ -47,16 +47,31 @@ enum PhotoExporter {
         return urls
     }
 
-    /// Exporta para uma pasta temporária e abre os arquivos no WhatsApp, que pergunta para quem enviar.
+    /// Exporta para uma pasta temporária e entrega ao WhatsApp.
+    /// Uma foto é aberta direto nele, que pergunta para quem enviar. Com várias isso não serve
+    /// (o WhatsApp só aceita uma por vez): elas vão para a área de transferência, e o resultado
+    /// devolvido é `true` para avisar que falta colar na conversa.
     @MainActor
-    static func sendToWhatsApp(_ assets: [PHAsset], progress: @MainActor (Int) -> Void = { _ in }) async throws -> Int {
+    static func sendToWhatsApp(_ assets: [PHAsset], progress: @MainActor (Int) -> Void = { _ in }) async throws -> (count: Int, needsPaste: Bool) {
         guard let app = whatsAppURL else { throw ExportError.whatsAppMissing }
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("curador-export", isDirectory: true)
         // Envios anteriores já foram lidos pelo WhatsApp; não precisam ficar ocupando espaço.
         try? FileManager.default.removeItem(at: root)
         let urls = try await export(assets, to: root.appendingPathComponent(UUID().uuidString, isDirectory: true), progress: progress)
-        try await NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
-        return urls.count
+        if urls.count == 1 {
+            try await NSWorkspace.shared.open(urls, withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+            return (1, false)
+        }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.writeObjects(urls as [NSURL])
+        return (urls.count, true)
+    }
+
+    @MainActor
+    static func openWhatsApp() {
+        guard let app = whatsAppURL else { return }
+        NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
     }
 
     private static func imageData(for asset: PHAsset) async -> Data? {
