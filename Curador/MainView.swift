@@ -1,0 +1,246 @@
+import Photos
+import SwiftUI
+
+enum SidebarItem: Hashable {
+    case all
+    case unnamed
+    case person(Int64)
+}
+
+/// Conjunto de fotos mostrado na grade, com uma ordem opcional (por nota).
+struct PhotoSource {
+    var fetch: PHFetchResult<PHAsset>?
+    /// Índices de `fetch` na ordem de exibição; `nil` mantém a ordem por data.
+    var order: [Int]?
+
+    var count: Int { order?.count ?? fetch?.count ?? 0 }
+
+    /// Muda quando o conjunto de fotos é outro (não quando só as notas mudam).
+    var identity: String {
+        "\(fetch.map { String(describing: ObjectIdentifier($0)) } ?? "-")|\(order != nil)"
+    }
+
+    /// Identificadores de todas as fotos do conjunto.
+    func allIdentifiers() -> Set<String> {
+        var ids = Set<String>()
+        fetch?.enumerateObjects { asset, _, _ in ids.insert(asset.localIdentifier) }
+        return ids
+    }
+
+    func asset(at index: Int) -> PHAsset? {
+        guard let fetch else { return nil }
+        let position = order?[index] ?? index
+        return position < fetch.count ? fetch.object(at: position) : nil
+    }
+}
+
+struct MainView: View {
+    @Environment(PhotoLibrary.self) private var library
+    @Environment(FaceIndexer.self) private var indexer
+
+    @State private var selection: Set<SidebarItem> = [.all]
+    @State private var matchAll = false
+    @State private var sortByScore = false
+    @State private var minimumScore = 0
+    @State private var people: [Person] = []
+    @State private var scores: [String: Float] = [:]
+    @State private var source = PhotoSource()
+    @State private var renaming: Person?
+    @State private var newName = ""
+
+    private var selectedPeople: [Int64] {
+        selection.compactMap { item in
+            if case .person(let id) = item { return id }
+            return nil
+        }.sorted()
+    }
+
+    private var filterKey: String {
+        "\(selectedPeople)|\(matchAll)|\(sortByScore)|\(minimumScore)|\(indexer.revision)|\(library.photos?.count ?? 0)"
+    }
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $selection) {
+                Label("Todas as fotos", systemImage: "photo.on.rectangle")
+                    .tag(SidebarItem.all)
+
+                Section("Pessoas") {
+                    ForEach(people) { person in
+                        PersonRow(person: person)
+                            .tag(SidebarItem.person(person.id))
+                            .contextMenu {
+                                Button("Renomear…") {
+                                    newName = person.name
+                                    renaming = person
+                                }
+                                Button("Remover nome", role: .destructive) {
+                                    selection.remove(.person(person.id))
+                                    indexer.store.removePerson(person.id)
+                                    indexer.touch()
+                                }
+                            }
+                    }
+                    Label("Rostos sem nome", systemImage: "person.crop.circle.badge.questionmark")
+                        .tag(SidebarItem.unnamed)
+                }
+            }
+            .navigationSplitViewColumnWidth(min: 220, ideal: 250)
+            .safeAreaInset(edge: .bottom) {
+                IndexingStatusView()
+            }
+        } detail: {
+            if selection.contains(.unnamed) {
+                UnnamedFacesView(people: people)
+            } else {
+                PhotoGridView(source: source, scores: scores)
+                    .safeAreaInset(edge: .top, spacing: 0) { filterBar }
+            }
+        }
+        .task(id: filterKey) {
+            people = indexer.store.people()
+            scores = indexer.store.allScores()
+            source = makeSource()
+        }
+        .alert("Renomear pessoa", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Nome", text: $newName)
+            Button("Cancelar", role: .cancel) {}
+            Button("Renomear") {
+                let trimmed = newName.trimmingCharacters(in: .whitespaces)
+                if let person = renaming, !trimmed.isEmpty {
+                    indexer.store.renamePerson(person.id, to: trimmed)
+                    indexer.touch()
+                }
+            }
+        } message: {
+            Text("Se já existir alguém com esse nome, as duas pessoas serão unidas.")
+        }
+    }
+
+    /// Barra de filtros acima da grade: combinação de pessoas, nota mínima e ordem.
+    private var filterBar: some View {
+        HStack(spacing: 16) {
+            if selectedPeople.count > 1 {
+                Picker("Pessoas", selection: $matchAll) {
+                    Text("Qualquer um").tag(false)
+                    Text("Todos juntos").tag(true)
+                }
+                .help("Fotos com qualquer uma das pessoas, ou só as que têm todas juntas")
+            }
+            Picker("Nota mínima", selection: $minimumScore) {
+                Text("Todas").tag(0)
+                ForEach([5, 6, 7, 8], id: \.self) { value in
+                    Text("\(value)+").tag(value)
+                }
+            }
+            .help("Mostrar só fotos com nota a partir deste valor")
+            Spacer()
+            Picker("Ordem", selection: $sortByScore) {
+                Text("Recentes").tag(false)
+                Text("Melhor nota").tag(true)
+            }
+            .help("Ordenar por data ou pela nota")
+        }
+        .pickerStyle(.segmented)
+        .fixedSize(horizontal: false, vertical: true)
+        .controlSize(.small)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.bar)
+    }
+
+    private func makeSource() -> PhotoSource {
+        let peopleIDs = selectedPeople
+        let fetch: PHFetchResult<PHAsset>?
+        if peopleIDs.isEmpty, minimumScore == 0 {
+            fetch = library.photos
+        } else {
+            var ids = peopleIDs.isEmpty
+                ? Array(scores.keys)
+                : indexer.store.assetIDs(forPeople: peopleIDs, matchAll: matchAll)
+            if minimumScore > 0 {
+                ids = ids.filter { (scores[$0] ?? -1) >= Float(minimumScore) }
+            }
+            fetch = library.fetch(identifiers: ids)
+        }
+
+        guard sortByScore, let fetch else { return PhotoSource(fetch: fetch, order: nil) }
+        // Fotos ainda sem nota vão para o fim.
+        var ranked: [(index: Int, score: Float)] = []
+        ranked.reserveCapacity(fetch.count)
+        fetch.enumerateObjects { asset, index, _ in
+            ranked.append((index, scores[asset.localIdentifier] ?? -1))
+        }
+        ranked.sort { $0.score > $1.score }
+        return PhotoSource(fetch: fetch, order: ranked.map(\.index))
+    }
+}
+
+private struct PersonRow: View {
+    let person: Person
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let face = person.face {
+                FaceCropView(face: face)
+                    .frame(width: 26, height: 26)
+            } else {
+                Image(systemName: "person.crop.circle")
+                    .font(.title2)
+                    .frame(width: 26, height: 26)
+            }
+            Text(person.name)
+            Spacer()
+            Text("\(person.photoCount)")
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+    }
+}
+
+private struct IndexingStatusView: View {
+    @Environment(PhotoLibrary.self) private var library
+    @Environment(FaceIndexer.self) private var indexer
+    @State private var isConfirmingReset = false
+
+    var body: some View {
+        let total = library.photos?.count ?? 0
+        let remaining = max(0, total - indexer.processed)
+
+        VStack(alignment: .leading, spacing: 6) {
+            Divider()
+            ProgressView(value: Double(min(indexer.processed, total)), total: Double(max(total, 1)))
+            Text("\(indexer.processed) de \(total) fotos analisadas · \(indexer.faceCount) rostos")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack {
+                if indexer.isRunning {
+                    Button("Pausar análise") { indexer.pause() }
+                } else {
+                    Button(indexer.processed == 0 ? "Analisar fotos" : "Continuar análise") {
+                        if let photos = library.photos { indexer.start(photos: photos) }
+                    }
+                    .disabled(remaining == 0)
+                }
+                Spacer()
+                Menu {
+                    Button("Apagar índice de rostos…", role: .destructive) { isConfirmingReset = true }
+                        .disabled(indexer.isRunning)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 10)
+        .background(.bar)
+        .confirmationDialog("Apagar o índice de rostos?", isPresented: $isConfirmingReset) {
+            Button("Apagar", role: .destructive) { indexer.reset() }
+        } message: {
+            Text("Os grupos e os nomes das pessoas serão perdidos. Suas fotos e as notas não são alteradas.")
+        }
+    }
+}

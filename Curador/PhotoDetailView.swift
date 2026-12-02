@@ -1,0 +1,415 @@
+import Photos
+import SwiftUI
+
+enum ScoreStyle {
+    static func text(_ value: Float) -> String {
+        value.formatted(.number.precision(.fractionLength(1)))
+    }
+
+    static func color(_ value: Float) -> Color {
+        if value >= 7.5 { return .green }
+        if value >= 5.5 { return .yellow }
+        return .orange
+    }
+}
+
+/// Foto ampliada com a nota explicada e as melhorias sugeridas, com antes e depois.
+struct PhotoDetailView: View {
+    @Environment(FaceIndexer.self) private var indexer
+    @Environment(\.dismiss) private var dismiss
+
+    let asset: PHAsset
+
+    @State private var score: PhotoScore?
+    @State private var original: NSImage?
+    @State private var enhanced: NSImage?
+    @State private var enhancer: PhotoEnhancer?
+    @State private var options = EnhancementOptions()
+    @State private var showEnhanced = true
+    @State private var hasEdits = false
+    @State private var isWorking = false
+    @State private var status: String?
+    @State private var loadError: String?
+    @State private var isConfirmingSave = false
+    @State private var isConfirmingRevert = false
+    @AppStorage("confirmBeforeSending") private var confirmBeforeSending = true
+    @State private var critique: PhotoCritique?
+    @State private var isCritiquing = false
+    @State private var critiqueError: String?
+    @State private var isConfirmingSend = false
+    @State private var hasAPIKey = false
+
+    private var shownImage: NSImage? {
+        showEnhanced && !options.isEmpty ? (enhanced ?? original) : original
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ZStack {
+                Color.black
+                if let image = shownImage {
+                    Image(nsImage: image)
+                        .resizable()
+                        .scaledToFit()
+                } else {
+                    ProgressView()
+                }
+            }
+            .frame(minWidth: 520, minHeight: 460)
+
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        scoreSection
+                        Divider()
+                        enhancementSection
+                        Divider()
+                        critiqueSection
+                    }
+                    .padding(20)
+                }
+                Divider()
+                HStack {
+                    Spacer()
+                    Button("Fechar") { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                }
+                .padding(12)
+            }
+            .frame(width: 280)
+        }
+        .frame(minHeight: 460)
+        .task { await load() }
+        // A chave pode ter sido salva nos Ajustes enquanto esta tela estava aberta.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            hasAPIKey = APIKeyStore.read() != nil
+        }
+        .confirmationDialog("Salvar esta versão no Fotos?", isPresented: $isConfirmingSave) {
+            Button("Salvar") {
+                if let enhancer { Task { await save(enhancer) } }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text(enhancer?.hasForeignEdits == true
+                ? "A foto na sua biblioteca será substituída pela versão melhorada. Ela já tem uma edição feita em outro app: essa edição fica incorporada e, se você desfizer depois, a foto volta ao original de antes dela."
+                : "A foto na sua biblioteca será substituída pela versão melhorada. O original fica guardado e pode ser restaurado.")
+        }
+        .confirmationDialog("Desfazer a edição do Curador?", isPresented: $isConfirmingRevert) {
+            Button("Voltar ao original", role: .destructive) {
+                Task { await revert() }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("A foto volta ao original da câmera. Edições anteriores feitas em outros apps não são recuperadas.")
+        }
+        .task(id: options) { await refreshPreview() }
+    }
+
+    @ViewBuilder
+    private var scoreSection: some View {
+        if let score {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Nota")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text(ScoreStyle.text(score.overall))
+                    .font(.system(size: 44, weight: .semibold, design: .rounded))
+                    .foregroundStyle(ScoreStyle.color(score.overall))
+            }
+            VStack(spacing: 10) {
+                ScoreBar(label: "Estética", value: score.aesthetics)
+                ScoreBar(label: "Enquadramento", value: score.framing)
+                ScoreBar(label: "Nitidez", value: score.sharpness)
+                if let face = score.face {
+                    ScoreBar(label: "Rostos", value: face)
+                }
+            }
+            if !score.notes.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Observações")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    ForEach(score.notes, id: \.self) { note in
+                        Label(note, systemImage: "exclamationmark.circle")
+                            .font(.callout)
+                    }
+                }
+            }
+        } else {
+            Label("Esta foto ainda não tem nota.", systemImage: "star.slash")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var enhancementSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Melhorar")
+                .font(.headline)
+
+            if let enhancer {
+                Toggle("Luz e cor", isOn: $options.light)
+                Toggle(levelLabel(enhancer), isOn: $options.level)
+                    .disabled(enhancer.tiltDegrees == nil)
+                    .help("Confira no antes e depois: a detecção de inclinação pode errar, principalmente em ambientes internos")
+                Toggle(cropLabel(enhancer), isOn: $options.crop)
+                    .disabled(enhancer.cropRect == nil && options.customCrop == nil)
+
+                if enhancer.hasForeignEdits {
+                    Label("Esta foto já foi editada em outro app. Salvar mantém o resultado, mas aquela edição deixa de poder ser desfeita separadamente.",
+                          systemImage: "info.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Picker("Comparar", selection: $showEnhanced) {
+                    Text("Original").tag(false)
+                    Text("Melhorada").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .disabled(options.isEmpty)
+
+                Button {
+                    isConfirmingSave = true
+                } label: {
+                    Text("Salvar no Fotos…")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(options.isEmpty || isWorking)
+                .help("Grava como edição da foto; o original fica guardado e pode ser restaurado")
+            } else if let loadError {
+                Label(loadError, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Preparando sugestões…")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if hasEdits {
+                Button {
+                    isConfirmingRevert = true
+                } label: {
+                    Text("Desfazer edição do Curador…")
+                        .frame(maxWidth: .infinity)
+                }
+                .disabled(isWorking)
+            }
+
+            if let status {
+                Text(status)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func cropLabel(_ enhancer: PhotoEnhancer) -> String {
+        if options.customCrop != nil { return "Corte do Claude" }
+        return enhancer.cropRect == nil ? "Corte (enquadramento já está bom)" : "Corte sugerido"
+    }
+
+    @ViewBuilder
+    private var critiqueSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Crítica do Claude")
+                .font(.headline)
+
+            if let critique {
+                VStack(spacing: 10) {
+                    ScoreBar(label: "Geral", value: Float(critique.overall))
+                    ScoreBar(label: "Composição", value: Float(critique.composition))
+                    ScoreBar(label: "Luz e cor", value: Float(critique.lighting))
+                    ScoreBar(label: "Momento", value: Float(critique.moment))
+                }
+                Text(critique.summary)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                critiqueList("Pontos fortes", items: critique.strengths, icon: "hand.thumbsup")
+                critiqueList("Para melhorar", items: critique.improvements, icon: "wand.and.stars")
+
+                if let rect = critique.crop.rect {
+                    Toggle("Usar o corte do Claude", isOn: Binding(
+                        get: { options.customCrop != nil },
+                        set: { useIt in
+                            options.customCrop = useIt ? rect : nil
+                            if useIt {
+                                options.crop = true
+                                showEnhanced = true
+                            } else if enhancer?.cropRect == nil {
+                                options.crop = false
+                            }
+                        }
+                    ))
+                    .disabled(enhancer == nil)
+                }
+                Text(critique.crop.reason)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if hasAPIKey {
+                Button {
+                    if confirmBeforeSending {
+                        isConfirmingSend = true
+                    } else {
+                        Task { await requestCritique() }
+                    }
+                } label: {
+                    HStack {
+                        if isCritiquing { ProgressView().controlSize(.small) }
+                        Text(critique == nil ? "Pedir crítica ao Claude…" : "Pedir de novo…")
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .disabled(isCritiquing)
+            } else {
+                Text("Para usar, adicione sua chave da API da Anthropic nos Ajustes.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                SettingsLink {
+                    Text("Abrir Ajustes…")
+                }
+            }
+
+            if let critiqueError {
+                Label(critiqueError, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .confirmationDialog("Enviar esta foto para a Anthropic?", isPresented: $isConfirmingSend) {
+            Button("Enviar") {
+                Task { await requestCritique() }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Uma cópia reduzida desta foto será enviada à API da Anthropic para o Claude avaliar. O uso é cobrado na sua conta da Anthropic.")
+        }
+    }
+
+    @ViewBuilder
+    private func critiqueList(_ title: String, items: [String], icon: String) -> some View {
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                ForEach(items, id: \.self) { item in
+                    Label(item, systemImage: icon)
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    private func requestCritique() async {
+        isCritiquing = true
+        critiqueError = nil
+        defer { isCritiquing = false }
+        do {
+            let result = try await ClaudeCritic.critique(asset)
+            indexer.store.saveCritique(result, for: asset.localIdentifier, model: ClaudeCritic.model)
+            critique = result
+        } catch {
+            critiqueError = error.localizedDescription
+        }
+    }
+
+    private func levelLabel(_ enhancer: PhotoEnhancer) -> String {
+        guard let tilt = enhancer.tiltDegrees else { return "Nivelar (já está reta)" }
+        return "Nivelar (\(abs(tilt).formatted(.number.precision(.fractionLength(1))))° detectado)"
+    }
+
+    private func load() async {
+        score = indexer.store.score(for: asset.localIdentifier)
+        critique = indexer.store.critique(for: asset.localIdentifier)
+        hasAPIKey = APIKeyStore.read() != nil
+        hasEdits = await PhotoEnhancer.hasCuradorEdit(asset)
+        do {
+            let loaded = try await PhotoEnhancer.load(asset)
+            // Nivelar fica desligado por padrão: a detecção de horizonte erra em ambientes internos.
+            options = EnhancementOptions(light: true, level: false, crop: loaded.cropRect != nil)
+            original = await Task.detached { loaded.preview(EnhancementOptions(light: false, level: false, crop: false)) }.value
+            enhancer = loaded
+            await refreshPreview()
+        } catch {
+            loadError = error.localizedDescription
+        }
+    }
+
+    private func refreshPreview() async {
+        guard let enhancer else { return }
+        let current = options
+        guard !current.isEmpty else {
+            enhanced = nil
+            return
+        }
+        let image = await Task.detached { enhancer.preview(current) }.value
+        if current == options { enhanced = image }
+    }
+
+    private func save(_ enhancer: PhotoEnhancer) async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await enhancer.save(options)
+            status = "Salvo no Fotos. O original continua guardado."
+            hasEdits = true
+            // A foto agora é a versão editada; recarrega para não aplicar tudo de novo por cima.
+            self.enhancer = nil
+            enhanced = nil
+            if let reloaded = try? await PhotoEnhancer.load(asset) {
+                options = EnhancementOptions(light: false, level: false, crop: false)
+                original = await Task.detached { reloaded.preview(EnhancementOptions(light: false, level: false, crop: false)) }.value
+                self.enhancer = reloaded
+            }
+        } catch {
+            status = "Não foi possível salvar: \(error.localizedDescription)"
+        }
+    }
+
+    private func revert() async {
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await PhotoEnhancer.revert(asset)
+            status = "Foto revertida ao original."
+            hasEdits = false
+            enhancer = nil
+            enhanced = nil
+            await load()
+        } catch {
+            status = "Não foi possível reverter: \(error.localizedDescription)"
+        }
+    }
+}
+
+private struct ScoreBar: View {
+    let label: String
+    let value: Float
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(label)
+                Spacer()
+                Text(ScoreStyle.text(value))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            .font(.callout)
+            ProgressView(value: Double(value), total: 10)
+                .tint(ScoreStyle.color(value))
+        }
+    }
+}

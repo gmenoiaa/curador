@@ -1,0 +1,239 @@
+import AppKit
+import CoreImage
+import Photos
+import Vision
+
+/// Quais melhorias aplicar.
+struct EnhancementOptions: Codable, Equatable {
+    var light = true
+    var level = true
+    var crop = true
+    /// Corte escolhido no lugar do sugerido localmente (ex.: o do Claude). Normalizado, origem no topo.
+    var customCrop: CGRect?
+
+    var isEmpty: Bool { !light && !level && !crop }
+}
+
+enum EnhancementError: LocalizedError {
+    case unavailable
+
+    var errorDescription: String? {
+        "Não foi possível carregar a foto original para edição."
+    }
+}
+
+/// Sugere um corte que aproxima o assunto mantendo a proporção da foto.
+enum CropAdvisor {
+    /// Caixas normalizadas com origem no topo. Retorna `nil` quando o enquadramento já está bom.
+    static func suggest(faces: [CGRect], salient: [CGRect]) -> CGRect? {
+        let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
+        var subject: CGRect
+        if let first = faces.first {
+            // Amplia cada rosto para incluir cabelo e ombros.
+            let heads = faces.map {
+                $0.insetBy(dx: -$0.width * 0.6, dy: -$0.height * 0.7).offsetBy(dx: 0, dy: $0.height * 0.3)
+            }
+            _ = first
+            subject = heads.dropFirst().reduce(heads[0]) { $0.union($1) }
+        } else if let first = salient.first {
+            subject = salient.dropFirst().reduce(first) { $0.union($1) }
+        } else {
+            return nil
+        }
+        subject = subject.intersection(unit)
+        guard !subject.isEmpty else { return nil }
+
+        // Mesmo fator nos dois eixos preserva a proporção original.
+        let scale = min(1, max(subject.width * 1.5, subject.height * 1.4, 0.55))
+        guard scale < 0.92 else { return nil }
+
+        let x = min(max(subject.midX - scale / 2, 0), 1 - scale)
+        let anchor: CGFloat = faces.isEmpty ? 0.5 : 0.45
+        let y = min(max(subject.midY - scale * anchor, 0), 1 - scale)
+        return CGRect(x: x, y: y, width: scale, height: scale)
+    }
+}
+
+private final class ForeignEditFlag: @unchecked Sendable {
+    var value = false
+}
+
+/// Prepara e aplica melhorias em uma foto: luz e cor automáticas, nivelamento e corte.
+/// A gravação no Fotos é não destrutiva: o original fica guardado e pode ser restaurado.
+final class PhotoEnhancer: @unchecked Sendable {
+    private static let context = CIContext()
+    private static let adjustmentFormat = "app.curador.Curador.enhance"
+
+    let asset: PHAsset
+    /// Inclinação detectada, em graus; `nil` se não há o que nivelar.
+    let tiltDegrees: Double?
+    /// Corte sugerido (normalizado, origem no topo, relativo à imagem já nivelada).
+    let cropRect: CGRect?
+
+    /// A foto já foi editada no Fotos ou em outro app (salvar por cima congela essas edições).
+    let hasForeignEdits: Bool
+
+    private let input: PHContentEditingInput
+    private let source: CIImage
+    private let lightFilters: [CIFilter]
+
+    static func load(_ asset: PHAsset) async throws -> PhotoEnhancer {
+        let options = PHContentEditingInputRequestOptions()
+        options.isNetworkAccessAllowed = true
+        // Recusar os ajustes existentes faz o Fotos entregar a versão já editada como base.
+        let foreign = ForeignEditFlag()
+        options.canHandleAdjustmentData = { data in
+            foreign.value = data.formatIdentifier != adjustmentFormat
+            return false
+        }
+        let input: PHContentEditingInput = try await withCheckedThrowingContinuation { continuation in
+            asset.requestContentEditingInput(with: options) { input, _ in
+                if let input {
+                    continuation.resume(returning: input)
+                } else {
+                    continuation.resume(throwing: EnhancementError.unavailable)
+                }
+            }
+        }
+        guard let url = input.fullSizeImageURL,
+              let image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else {
+            throw EnhancementError.unavailable
+        }
+        return await Task.detached(priority: .userInitiated) {
+            PhotoEnhancer(asset: asset, input: input, source: image, hasForeignEdits: foreign.value)
+        }.value
+    }
+
+    private init(asset: PHAsset, input: PHContentEditingInput, source: CIImage, hasForeignEdits: Bool) {
+        self.asset = asset
+        self.hasForeignEdits = hasForeignEdits
+        self.input = input
+        self.source = source
+
+        // A análise roda em uma cópia reduzida; os ajustes valem para qualquer tamanho.
+        let extent = source.extent
+        let scale = min(1, 1280 / max(extent.width, extent.height))
+        let small = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        lightFilters = small.autoAdjustmentFilters(options: [.redEye: false])
+
+        var tilt: Double?
+        if let image = Self.context.createCGImage(small, from: small.extent) {
+            let request = VNDetectHorizonRequest()
+            try? VNImageRequestHandler(cgImage: image).perform([request])
+            if let angle = request.results?.first?.angle {
+                let degrees = Double(angle) * 180 / .pi
+                if abs(degrees) > 1, abs(degrees) < 8 { tilt = degrees }
+            }
+        }
+        tiltDegrees = tilt
+
+        var crop: CGRect?
+        let leveled = Self.straighten(small, degrees: tilt)
+        if let image = Self.context.createCGImage(leveled, from: leveled.extent) {
+            let handler = VNImageRequestHandler(cgImage: image)
+            let faces = VNDetectFaceRectanglesRequest()
+            let saliency = VNGenerateAttentionBasedSaliencyImageRequest()
+            try? handler.perform([faces])
+            try? handler.perform([saliency])
+            func topOrigin(_ box: CGRect) -> CGRect {
+                CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
+            }
+            crop = CropAdvisor.suggest(
+                faces: (faces.results ?? []).map { topOrigin($0.boundingBox) },
+                salient: (saliency.results?.first?.salientObjects ?? []).map { topOrigin($0.boundingBox) }
+            )
+        }
+        cropRect = crop
+    }
+
+    /// A foto tem uma edição feita por este app, que pode ser desfeita com segurança?
+    static func hasCuradorEdit(_ asset: PHAsset) async -> Bool {
+        guard PHAssetResource.assetResources(for: asset).contains(where: { $0.type == .adjustmentData }) else {
+            return false
+        }
+        let options = PHContentEditingInputRequestOptions()
+        options.isNetworkAccessAllowed = false
+        let flag = ForeignEditFlag()
+        flag.value = true
+        options.canHandleAdjustmentData = { data in
+            flag.value = data.formatIdentifier != adjustmentFormat
+            return false
+        }
+        return await withCheckedContinuation { continuation in
+            asset.requestContentEditingInput(with: options) { _, _ in
+                continuation.resume(returning: !flag.value)
+            }
+        }
+    }
+
+    func render(_ options: EnhancementOptions) -> CIImage {
+        var image = source
+        if options.light {
+            for filter in lightFilters {
+                filter.setValue(image, forKey: kCIInputImageKey)
+                image = filter.outputImage ?? image
+            }
+        }
+        if options.level {
+            image = Self.straighten(image, degrees: tiltDegrees)
+        }
+        if options.crop, let cropRect = options.customCrop ?? cropRect {
+            let extent = image.extent
+            let rect = CGRect(
+                x: extent.minX + cropRect.minX * extent.width,
+                y: extent.minY + (1 - cropRect.maxY) * extent.height,
+                width: cropRect.width * extent.width,
+                height: cropRect.height * extent.height
+            ).integral
+            image = Self.atOrigin(image.cropped(to: rect))
+        }
+        return image
+    }
+
+    func preview(_ options: EnhancementOptions, maxDimension: CGFloat = 1800) -> NSImage? {
+        var image = render(options)
+        let scale = min(1, maxDimension / max(image.extent.width, image.extent.height))
+        image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        guard let rendered = Self.context.createCGImage(image, from: image.extent) else { return nil }
+        return NSImage(cgImage: rendered, size: NSSize(width: rendered.width, height: rendered.height))
+    }
+
+    /// Grava a versão melhorada como edição da foto no Fotos (o original é preservado).
+    func save(_ options: EnhancementOptions) async throws {
+        let output = PHContentEditingOutput(contentEditingInput: input)
+        output.adjustmentData = PHAdjustmentData(
+            formatIdentifier: Self.adjustmentFormat, formatVersion: "1", data: try JSONEncoder().encode(options)
+        )
+        let image = render(options)
+        let colorSpace = image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        try Self.context.writeJPEGRepresentation(
+            of: image, to: output.renderedContentURL, colorSpace: colorSpace,
+            options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.92]
+        )
+        let asset = asset
+        try await PHPhotoLibrary.shared().performChanges {
+            PHAssetChangeRequest(for: asset).contentEditingOutput = output
+        }
+    }
+
+    static func revert(_ asset: PHAsset) async throws {
+        try await PHPhotoLibrary.shared().performChanges {
+            PHAssetChangeRequest(for: asset).revertAssetContentToOriginal()
+        }
+    }
+
+    /// Gira para nivelar o horizonte e recorta as bordas que sobram.
+    private static func straighten(_ image: CIImage, degrees: Double?) -> CIImage {
+        guard let degrees else { return image }
+        let filter = CIFilter(name: "CIStraightenFilter", parameters: [
+            kCIInputImageKey: image,
+            // Sinal conferido com uma cena sintética: girar pelo próprio ângulo detectado zera a inclinação.
+            kCIInputAngleKey: degrees * .pi / 180,
+        ])
+        return atOrigin(filter?.outputImage ?? image)
+    }
+
+    private static func atOrigin(_ image: CIImage) -> CIImage {
+        image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
+    }
+}
