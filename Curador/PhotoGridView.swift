@@ -17,6 +17,8 @@ struct PhotoGridView: View {
     var adjustmentsFor: ((String) -> Adjustments?)?
 
     @State private var selection: Set<String> = []
+    /// No modo de seleção, o clique marca fotos; fora dele, o clique duplo abre os detalhes.
+    @State private var isSelecting = false
     @State private var isNamingAlbum = false
     @State private var albumName = ""
     @State private var feedback: Feedback?
@@ -34,12 +36,14 @@ struct PhotoGridView: View {
                         let id = asset.localIdentifier
                         ThumbnailView(
                             asset: asset,
-                            isSelected: selection.contains(id),
+                            isSelected: isSelecting && selection.contains(id),
                             score: scores[id],
                             critiqueScore: critiqueScores[id],
                             onShowDetail: { detail = DetailItem(asset: asset) }
                         )
-                        .onTapGesture { toggle(id) }
+                        // Só um gesto por modo: com os dois juntos, o clique simples espera para ver se vem o segundo.
+                        .gesture(TapGesture(count: 2).onEnded { detail = DetailItem(asset: asset) }, including: isSelecting ? .none : .all)
+                        .gesture(TapGesture().onEnded { toggle(id) }, including: isSelecting ? .all : .none)
                     }
                 }
             }
@@ -52,16 +56,33 @@ struct PhotoGridView: View {
                 ContentUnavailableView("Nenhuma foto encontrada", systemImage: "photo")
             }
         }
+        // Uma seleção sugerida (de um momento) já entra no modo de seleção, para as marcas aparecerem.
         .onChange(of: preselection) { _, new in
-            if let new { selection = new }
+            if let new {
+                selection = new
+                isSelecting = true
+            }
         }
         .onAppear {
-            if let preselection, selection.isEmpty { selection = preselection }
+            if let preselection, selection.isEmpty {
+                selection = preselection
+                isSelecting = true
+            }
         }
         .navigationTitle(title)
         .navigationSubtitle(subtitle(total: count))
         .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Button(isSelecting ? "Concluir" : "Selecionar") {
+                    isSelecting.toggle()
+                    if !isSelecting { selection.removeAll() }
+                }
+                .help(isSelecting
+                    ? "Sair do modo de seleção"
+                    : "Selecionar várias fotos, por exemplo para criar um álbum")
+            }
             ToolbarItemGroup {
+                if isSelecting {
                 Button("Selecionar todas", systemImage: "checkmark.circle") {
                     selection.formUnion(source.allIdentifiers())
                 }
@@ -81,6 +102,7 @@ struct PhotoGridView: View {
                 }
                 .disabled(selection.isEmpty)
                 .help("Criar álbum no Fotos com as fotos selecionadas")
+                }
             }
         }
         .alert("Novo álbum", isPresented: $isNamingAlbum) {
@@ -100,7 +122,7 @@ struct PhotoGridView: View {
     }
 
     private func subtitle(total: Int) -> String {
-        selection.isEmpty ? "\(total) fotos" : "\(selection.count) de \(total) selecionadas"
+        isSelecting ? "\(selection.count) de \(total) selecionadas" : "\(total) fotos"
     }
 
     private func toggle(_ id: String) {
