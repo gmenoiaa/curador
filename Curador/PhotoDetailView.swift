@@ -19,6 +19,8 @@ struct PhotoDetailView: View {
     @Environment(\.dismiss) private var dismiss
 
     let asset: PHAsset
+    /// Ajustes que já vêm aplicados na prévia (ex.: o tratamento do álbum do momento).
+    var initialAdjustments: Adjustments?
 
     @State private var score: PhotoScore?
     @State private var original: NSImage?
@@ -38,6 +40,10 @@ struct PhotoDetailView: View {
     @State private var critiqueError: String?
     @State private var isConfirmingSend = false
     @State private var hasAPIKey = false
+    @State private var showSliders = false
+    @State private var isRefining = false
+    @State private var isConfirmingRefine = false
+    @State private var adjustmentNote: String?
 
     private var shownImage: NSImage? {
         showEnhanced && !options.isEmpty ? (enhanced ?? original) : original
@@ -102,6 +108,14 @@ struct PhotoDetailView: View {
         } message: {
             Text("A foto volta ao original da câmera. Edições anteriores feitas em outros apps não são recuperadas.")
         }
+        .confirmationDialog("Enviar esta foto para a Anthropic?", isPresented: $isConfirmingRefine) {
+            Button("Enviar") {
+                Task { await refineWithClaude() }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Duas cópias reduzidas desta foto (original e resultado) serão enviadas à API da Anthropic para o Claude corrigir os ajustes. O uso é cobrado na sua conta da Anthropic.")
+        }
         .task(id: options) { await refreshPreview() }
     }
 
@@ -154,6 +168,8 @@ struct PhotoDetailView: View {
                     .help("Confira no antes e depois: a detecção de inclinação pode errar, principalmente em ambientes internos")
                 Toggle(cropLabel(enhancer), isOn: $options.crop)
                     .disabled(enhancer.cropRect == nil && options.customCrop == nil)
+
+                adjustmentControls
 
                 if enhancer.hasForeignEdits {
                     Label("Esta foto já foi editada em outro app. Salvar mantém o resultado, mas aquela edição deixa de poder ser desfeita separadamente.",
@@ -209,6 +225,105 @@ struct PhotoDetailView: View {
         }
     }
 
+    /// Estilos prontos e um controle deslizante por ajuste.
+    @ViewBuilder
+    private var adjustmentControls: some View {
+        DisclosureGroup("Ajustes finos", isExpanded: $showSliders) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Estilos")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
+                    ForEach(PhotoStyle.all) { style in
+                        Button {
+                            apply(style.adjustments, note: style.summary)
+                        } label: {
+                            Text(style.name)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .help(style.summary)
+                    }
+                }
+                .controlSize(.small)
+
+                ForEach(Adjustments.parameters) { parameter in
+                    AdjustmentSlider(parameter: parameter, value: Binding(
+                        get: { options.adjustments[keyPath: parameter.keyPath] },
+                        set: {
+                            options.adjustments[keyPath: parameter.keyPath] = $0
+                            showEnhanced = true
+                        }
+                    ))
+                }
+
+                HStack {
+                    Button("Zerar ajustes") {
+                        options.adjustments = Adjustments()
+                        adjustmentNote = nil
+                    }
+                    .disabled(options.adjustments.isNeutral)
+                    Spacer()
+                    if hasAPIKey {
+                        Button {
+                            if confirmBeforeSending {
+                                isConfirmingRefine = true
+                            } else {
+                                Task { await refineWithClaude() }
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                if isRefining { ProgressView().controlSize(.mini) }
+                                Text("Refinar com o Claude…")
+                            }
+                        }
+                        .disabled(options.adjustments.isNeutral || isRefining)
+                        .help("O Claude compara o original com o resultado e corrige os valores")
+                    }
+                }
+                .controlSize(.small)
+            }
+            .padding(.top, 6)
+        }
+        if let adjustmentNote {
+            Text(adjustmentNote)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// Troca os ajustes manuais. O automático sai para os dois não se somarem.
+    private func apply(_ adjustments: Adjustments, note: String?) {
+        options.adjustments = adjustments
+        options.light = false
+        adjustmentNote = note
+        showEnhanced = true
+        showSliders = true
+    }
+
+    private func refineWithClaude() async {
+        guard let enhancer else { return }
+        isRefining = true
+        defer { isRefining = false }
+        // Compara só luz e cor: sem corte nem nivelamento, as duas imagens ficam alinhadas.
+        let plain = EnhancementOptions(light: false, level: false, crop: false)
+        var adjusted = plain
+        adjusted.adjustments = options.adjustments
+        let images = await Task.detached {
+            (enhancer.jpeg(plain, maxDimension: 1024), enhancer.jpeg(adjusted, maxDimension: 1024))
+        }.value
+        guard let before = images.0, let after = images.1 else {
+            adjustmentNote = ClaudeError.imageUnavailable.localizedDescription
+            return
+        }
+        do {
+            let refined = try await ClaudeCritic.refine(original: before, adjusted: after, current: options.adjustments)
+            apply(refined.adjustments, note: refined.reason)
+        } catch {
+            adjustmentNote = error.localizedDescription
+        }
+    }
+
     private func cropLabel(_ enhancer: PhotoEnhancer) -> String {
         if options.customCrop != nil { return "Corte do Claude" }
         return enhancer.cropRect == nil ? "Corte (enquadramento já está bom)" : "Corte sugerido"
@@ -252,6 +367,20 @@ struct PhotoDetailView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+
+                if let suggested = critique.adjustments {
+                    Button {
+                        apply(suggested.adjustments, note: suggested.reason)
+                    } label: {
+                        Text("Aplicar ajustes do Claude")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .disabled(enhancer == nil || suggested.adjustments.isNeutral)
+                    Text(suggested.adjustments.isNeutral ? "O Claude não sugeriu ajustes de luz e cor." : suggested.reason)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             if hasAPIKey {
@@ -338,7 +467,11 @@ struct PhotoDetailView: View {
         do {
             let loaded = try await PhotoEnhancer.load(asset)
             // Nivelar fica desligado por padrão: a detecção de horizonte erra em ambientes internos.
-            options = EnhancementOptions(light: true, level: false, crop: loaded.cropRect != nil)
+            options = EnhancementOptions(light: initialAdjustments == nil, level: false, crop: loaded.cropRect != nil)
+            if let initialAdjustments {
+                options.adjustments = initialAdjustments
+                showSliders = true
+            }
             original = await Task.detached { loaded.preview(EnhancementOptions(light: false, level: false, crop: false)) }.value
             enhancer = loaded
             await refreshPreview()
@@ -410,6 +543,27 @@ private struct ScoreBar: View {
             .font(.callout)
             ProgressView(value: Double(value), total: 10)
                 .tint(ScoreStyle.color(value))
+        }
+    }
+}
+
+private struct AdjustmentSlider: View {
+    let parameter: Adjustments.Parameter
+    @Binding var value: Double
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(parameter.label)
+                Spacer()
+                Text("\(Int((value * 100).rounded()))")
+                    .monospacedDigit()
+                    .foregroundStyle(value == 0 ? .secondary : .primary)
+            }
+            .font(.caption)
+            Slider(value: $value, in: parameter.range)
+                .controlSize(.small)
+                .accessibilityLabel(parameter.label)
         }
     }
 }

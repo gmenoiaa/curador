@@ -10,8 +10,10 @@ struct EnhancementOptions: Codable, Equatable {
     var crop = true
     /// Corte escolhido no lugar do sugerido localmente (ex.: o do Claude). Normalizado, origem no topo.
     var customCrop: CGRect?
+    /// Ajustes manuais (controles deslizantes, estilo ou sugestão do Claude).
+    var adjustments = Adjustments()
 
-    var isEmpty: Bool { !light && !level && !crop }
+    var isEmpty: Bool { !light && !level && !crop && adjustments.isNeutral }
 }
 
 enum EnhancementError: LocalizedError {
@@ -174,6 +176,7 @@ final class PhotoEnhancer: @unchecked Sendable {
                 image = filter.outputImage ?? image
             }
         }
+        image = options.adjustments.apply(to: image)
         if options.level {
             image = Self.straighten(image, degrees: tiltDegrees)
         }
@@ -196,6 +199,17 @@ final class PhotoEnhancer: @unchecked Sendable {
         image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         guard let rendered = Self.context.createCGImage(image, from: image.extent) else { return nil }
         return NSImage(cgImage: rendered, size: NSSize(width: rendered.width, height: rendered.height))
+    }
+
+    /// Cópia reduzida em JPEG do resultado, para mostrar ao Claude.
+    func jpeg(_ options: EnhancementOptions, maxDimension: CGFloat) -> Data? {
+        var image = render(options)
+        let scale = min(1, maxDimension / max(image.extent.width, image.extent.height))
+        image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        return Self.context.jpegRepresentation(
+            of: image, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
+            options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.85]
+        )
     }
 
     /// Grava a versão melhorada como edição da foto no Fotos (o original é preservado).

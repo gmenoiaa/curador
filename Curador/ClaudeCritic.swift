@@ -2,6 +2,51 @@ import AppKit
 import Photos
 import Security
 
+/// Ajustes sugeridos pelo Claude, em pontos de −100 a 100.
+struct SuggestedAdjustments: Codable, Equatable {
+    var exposure: Int
+    var contrast: Int
+    var highlights: Int
+    var shadows: Int
+    var saturation: Int
+    var vibrance: Int
+    var temperature: Int
+    var tint: Int
+    var sharpness: Int
+    var vignette: Int
+    var reason: String
+
+    var adjustments: Adjustments {
+        func unit(_ points: Int) -> Double { Double(points) / 100 }
+        return Adjustments(
+            exposure: unit(exposure), contrast: unit(contrast), highlights: unit(highlights), shadows: unit(shadows),
+            saturation: unit(saturation), vibrance: unit(vibrance), temperature: unit(temperature), tint: unit(tint),
+            sharpness: unit(sharpness), vignette: unit(vignette)
+        ).clamped()
+    }
+
+    static let guidance = """
+    Ajustes de edição: valores em pontos de -100 a 100, onde 0 significa não mexer. \
+    exposure: 100 equivale a +2 pontos de luz (25 já é meio ponto). contrast. \
+    highlights: só de -100 a 0, negativo recupera áreas estouradas. shadows: positivo abre as sombras. \
+    saturation. vibrance: como saturação, mas poupa a pele. temperature: positivo esquenta, negativo esfria. \
+    tint: positivo puxa para o magenta, negativo para o verde. sharpness e vignette: de 0 a 100. \
+    Seja contido: a maioria das fotos pede valores entre -30 e 30, e muitas só precisam de dois ou três ajustes. \
+    Preserve tons de pele naturais e não tente compensar o que edição não resolve (foco, tremido).
+    """
+
+    static let schema: [String: Any] = {
+        var properties: [String: Any] = [:]
+        let names = ["exposure", "contrast", "highlights", "shadows", "saturation", "vibrance", "temperature", "tint", "sharpness", "vignette"]
+        for name in names { properties[name] = ["type": "integer"] }
+        properties["reason"] = ["type": "string", "description": "O que os ajustes corrigem, em uma ou duas frases"]
+        return [
+            "type": "object", "properties": properties,
+            "required": names + ["reason"], "additionalProperties": false,
+        ]
+    }()
+}
+
 /// Crítica de uma foto feita pelo Claude. Notas de 0 a 10.
 struct PhotoCritique: Codable, Equatable {
     struct Crop: Codable, Equatable {
@@ -30,6 +75,8 @@ struct PhotoCritique: Codable, Equatable {
     var strengths: [String]
     var improvements: [String]
     var crop: Crop
+    /// Ausente em críticas salvas por versões anteriores.
+    var adjustments: SuggestedAdjustments?
 }
 
 enum ClaudeError: LocalizedError {
@@ -166,6 +213,17 @@ enum ClaudeCritic {
     Para o corte: use coordenadas normalizadas de 0 a 1 com origem no canto superior esquerdo da imagem. \
     Só recomende corte se ele melhorar claramente o enquadramento sem cortar pessoas; caso contrário, \
     devolva recommended=false com o retângulo da imagem inteira (0, 0, 1, 1).
+
+    \(SuggestedAdjustments.guidance)
+    """
+
+    private static let refinePrompt = """
+    Você é um editor de fotografia revisando uma edição. A primeira imagem é a foto original; a segunda é o \
+    resultado com os ajustes atuais, informados em texto. Avalie o resultado: está natural? a pele está boa? \
+    há áreas estouradas ou sombras fechadas? Devolva os valores finais corrigidos (valores completos, não a diferença). \
+    Se o resultado já está bom, devolva os mesmos valores. Escreva em português do Brasil.
+
+    \(SuggestedAdjustments.guidance)
     """
 
     private static let schema: [String: Any] = {
@@ -197,8 +255,9 @@ enum ClaudeCritic {
                 "strengths": list("Até três pontos fortes"),
                 "improvements": list("Até três sugestões de melhoria na edição"),
                 "crop": crop,
+                "adjustments": SuggestedAdjustments.schema,
             ],
-            "required": ["overall", "composition", "lighting", "moment", "summary", "strengths", "improvements", "crop"],
+            "required": ["overall", "composition", "lighting", "moment", "summary", "strengths", "improvements", "crop", "adjustments"],
             "additionalProperties": false,
         ]
     }()
@@ -225,6 +284,25 @@ enum ClaudeCritic {
         critique.lighting = clamp(critique.lighting)
         critique.moment = clamp(critique.moment)
         return critique
+    }
+
+    /// Mostra ao Claude o original e o resultado atual, e recebe os ajustes corrigidos.
+    static func refine(original: Data, adjusted: Data, current: Adjustments, apiKey: String? = nil) async throws -> SuggestedAdjustments {
+        guard let key = apiKey ?? APIKeyStore.read(), !key.isEmpty else { throw ClaudeError.missingKey }
+        let values = Adjustments.parameters.map { "\($0.id) \(Int((current[keyPath: $0.keyPath] * 100).rounded()))" }
+            .joined(separator: ", ")
+        let data = try await ClaudeAPI.complete(
+            system: refinePrompt,
+            content: [
+                ["type": "text", "text": "Original:"], ClaudeAPI.image(original),
+                ["type": "text", "text": "Resultado com os ajustes atuais (\(values)):"], ClaudeAPI.image(adjusted),
+            ],
+            schema: SuggestedAdjustments.schema, apiKey: key
+        )
+        guard let result = try? JSONDecoder().decode(SuggestedAdjustments.self, from: data) else {
+            throw ClaudeError.badResponse
+        }
+        return result
     }
 
     /// Cópia reduzida da foto em JPEG, para envio.

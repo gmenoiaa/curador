@@ -174,6 +174,7 @@ struct MomentDetailView: View {
     @State private var isConfirmingSend = false
     @State private var isShowingReasons = false
     @State private var hasAPIKey = false
+    @State private var isConfirmingTreatment = false
 
     /// Quantas candidatas, no máximo, vão para o Claude.
     private static let shortlistLimit = 30
@@ -200,7 +201,8 @@ struct MomentDetailView: View {
             scores: scores,
             title: curation?.title ?? place ?? moment.dateText,
             suggestedAlbumName: albumName,
-            preselection: suggestion.map(Set.init)
+            preselection: suggestion.map(Set.init),
+            adjustmentsFor: { curation?.treatment(for: $0) }
         )
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 12) {
@@ -225,7 +227,12 @@ struct MomentDetailView: View {
                 if curation != nil {
                     Button("Por quê?") { isShowingReasons = true }
                         .popover(isPresented: $isShowingReasons, arrowEdge: .bottom) {
-                            if let curation { CurationReasonsView(curation: curation) }
+                            if let curation {
+                                CurationReasonsView(curation: curation) {
+                                    isShowingReasons = false
+                                    isConfirmingTreatment = true
+                                }
+                            }
                         }
                 }
                 if suggestion != nil {
@@ -254,6 +261,14 @@ struct MomentDetailView: View {
         } message: {
             Text("Até \(Self.shortlistLimit) fotos deste momento serão enviadas em tamanho reduzido à API da Anthropic, junto com o lugar, a data e os nomes que você deu às pessoas. O uso é cobrado na sua conta da Anthropic.")
         }
+        .confirmationDialog("Aplicar o tratamento às fotos escolhidas?", isPresented: $isConfirmingTreatment) {
+            Button("Aplicar a \(curation?.picks.count ?? 0) fotos") {
+                Task { await applyTreatment() }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("As fotos escolhidas serão editadas na sua biblioteca do Fotos com o estilo “\(curation?.style?.name ?? "")”. O original de cada uma fica guardado e pode ser restaurado. Fotos que já têm edição de outro app são puladas.")
+        }
         .task(id: moment.id) {
             hasAPIKey = APIKeyStore.read() != nil
             if let saved = indexer.store.curation(forMoment: moment.id) {
@@ -270,6 +285,42 @@ struct MomentDetailView: View {
         self.curation = curation
         suggestion = curation.picks.map(\.assetID)
         status = "O Claude escolheu \(curation.picks.count) de \(moment.assetIDs.count) fotos"
+    }
+
+    /// Grava o tratamento do álbum em cada foto escolhida, como edição reversível no Fotos.
+    private func applyTreatment() async {
+        guard let curation else { return }
+        isWorking = true
+        defer { isWorking = false }
+        let assets = Dictionary(uniqueKeysWithValues: library.assets(withIdentifiers: Set(curation.picks.map(\.assetID))).map {
+            ($0.localIdentifier, $0)
+        })
+        var done = 0, skipped = 0, failed = 0
+        for (index, pick) in curation.picks.enumerated() {
+            status = "Aplicando o tratamento: \(index + 1) de \(curation.picks.count)…"
+            guard let asset = assets[pick.assetID], let treatment = curation.treatment(for: pick.assetID) else {
+                failed += 1
+                continue
+            }
+            do {
+                let enhancer = try await PhotoEnhancer.load(asset)
+                // Não incorpora por cima a edição que outro app fez: o usuário perderia como desfazê-la.
+                if enhancer.hasForeignEdits {
+                    skipped += 1
+                    continue
+                }
+                var options = EnhancementOptions(light: false, level: false, crop: false)
+                options.adjustments = treatment
+                try await enhancer.save(options)
+                done += 1
+            } catch {
+                failed += 1
+            }
+        }
+        var parts = ["\(done) fotos tratadas"]
+        if skipped > 0 { parts.append("\(skipped) puladas (já editadas em outro app)") }
+        if failed > 0 { parts.append("\(failed) com erro") }
+        status = parts.joined(separator: " · ")
     }
 
     /// Monta as candidatas com tudo o que o app sabe sobre cada foto.
@@ -360,6 +411,7 @@ struct MomentDetailView: View {
 /// Explica a curadoria do Claude: o resumo do momento e o papel de cada foto.
 private struct CurationReasonsView: View {
     let curation: MomentCuration
+    var onApplyTreatment: () -> Void = {}
 
     var body: some View {
         ScrollView {
@@ -368,6 +420,24 @@ private struct CurationReasonsView: View {
                     .font(.title3.weight(.semibold))
                 Text(curation.summary)
                     .fixedSize(horizontal: false, vertical: true)
+                if let style = curation.style {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("Tratamento do álbum: \(style.name)", systemImage: "camera.filters")
+                            .font(.callout.weight(.medium))
+                        if let reason = curation.styleReason {
+                            Text(reason)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Text("Abra os detalhes de uma foto escolhida para ver a prévia com o tratamento.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Aplicar tratamento às fotos escolhidas…", action: onApplyTreatment)
+                            .controlSize(.small)
+                    }
+                }
                 Divider()
                 ForEach(Array(curation.picks.enumerated()), id: \.offset) { index, pick in
                     HStack(alignment: .top, spacing: 10) {

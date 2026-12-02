@@ -1,0 +1,147 @@
+import CoreImage
+
+/// Ajustes manuais de luz e cor. Todos os valores vão de −1 a 1 (0 = sem mudança).
+struct Adjustments: Codable, Equatable {
+    /// 1 equivale a +2 pontos de exposição.
+    var exposure = 0.0
+    var contrast = 0.0
+    /// Só recupera (valores negativos escurecem as áreas claras).
+    var highlights = 0.0
+    /// Positivo clareia as áreas escuras.
+    var shadows = 0.0
+    var saturation = 0.0
+    /// Como a saturação, mas poupa tons de pele e cores já fortes.
+    var vibrance = 0.0
+    /// Positivo deixa mais quente (amarelado); negativo, mais frio (azulado).
+    var temperature = 0.0
+    /// Positivo puxa para o magenta; negativo, para o verde.
+    var tint = 0.0
+    /// De 0 a 1.
+    var sharpness = 0.0
+    /// De 0 a 1: escurece os cantos.
+    var vignette = 0.0
+
+    var isNeutral: Bool { self == Adjustments() }
+
+    /// Um controle da interface: nome, campo e faixa em pontos (−100 a 100).
+    struct Parameter: Identifiable {
+        let id: String
+        let label: String
+        let keyPath: WritableKeyPath<Adjustments, Double>
+        let range: ClosedRange<Double>
+    }
+
+    static let parameters: [Parameter] = [
+        Parameter(id: "exposure", label: "Exposição", keyPath: \.exposure, range: -1...1),
+        Parameter(id: "contrast", label: "Contraste", keyPath: \.contrast, range: -1...1),
+        Parameter(id: "highlights", label: "Realces", keyPath: \.highlights, range: -1...0),
+        Parameter(id: "shadows", label: "Sombras", keyPath: \.shadows, range: -1...1),
+        Parameter(id: "saturation", label: "Saturação", keyPath: \.saturation, range: -1...1),
+        Parameter(id: "vibrance", label: "Vibração", keyPath: \.vibrance, range: -1...1),
+        Parameter(id: "temperature", label: "Temperatura", keyPath: \.temperature, range: -1...1),
+        Parameter(id: "tint", label: "Matiz", keyPath: \.tint, range: -1...1),
+        Parameter(id: "sharpness", label: "Nitidez", keyPath: \.sharpness, range: 0...1),
+        Parameter(id: "vignette", label: "Vinheta", keyPath: \.vignette, range: 0...1),
+    ]
+
+    /// Garante que cada valor está na faixa do seu controle.
+    func clamped() -> Adjustments {
+        var result = self
+        for parameter in Self.parameters {
+            let value = result[keyPath: parameter.keyPath]
+            result[keyPath: parameter.keyPath] = min(parameter.range.upperBound, max(parameter.range.lowerBound, value))
+        }
+        return result
+    }
+
+    /// Soma dois conjuntos (ex.: o estilo do álbum mais a correção de uma foto).
+    static func + (lhs: Adjustments, rhs: Adjustments) -> Adjustments {
+        var result = lhs
+        for parameter in parameters {
+            result[keyPath: parameter.keyPath] += rhs[keyPath: parameter.keyPath]
+        }
+        return result.clamped()
+    }
+
+    func apply(to image: CIImage) -> CIImage {
+        guard !isNeutral else { return image }
+        let extent = image.extent
+        var output = image
+
+        func filter(_ name: String, _ parameters: [String: Any]) {
+            var all = parameters
+            all[kCIInputImageKey] = output
+            if let result = CIFilter(name: name, parameters: all)?.outputImage {
+                output = result.cropped(to: extent)
+            }
+        }
+
+        if temperature != 0 || tint != 0 {
+            // Sinais conferidos em imagem de teste: alvo com temperatura menor esquenta; alvo com
+            // matiz negativo puxa para o magenta.
+            filter("CITemperatureAndTint", [
+                "inputNeutral": CIVector(x: 6500, y: 0),
+                "inputTargetNeutral": CIVector(x: 6500 - temperature * 2500, y: -tint * 60),
+            ])
+        }
+        if exposure != 0 {
+            filter("CIExposureAdjust", [kCIInputEVKey: exposure * 2])
+        }
+        if highlights != 0 || shadows != 0 {
+            filter("CIHighlightShadowAdjust", [
+                "inputHighlightAmount": 1 + min(0, highlights) * 0.7,
+                "inputShadowAmount": shadows,
+            ])
+        }
+        if contrast != 0 || saturation != 0 {
+            filter("CIColorControls", [
+                kCIInputContrastKey: 1 + contrast * 0.5,
+                kCIInputSaturationKey: 1 + saturation,
+            ])
+        }
+        if vibrance != 0 {
+            filter("CIVibrance", ["inputAmount": vibrance])
+        }
+        if sharpness > 0 {
+            filter("CISharpenLuminance", [kCIInputSharpnessKey: sharpness * 1.2])
+        }
+        if vignette > 0 {
+            // Escurecimento centrado na imagem, proporcional ao tamanho dela.
+            filter("CIVignetteEffect", [
+                kCIInputCenterKey: CIVector(x: extent.midX, y: extent.midY),
+                kCIInputRadiusKey: hypot(extent.width, extent.height) / 2,
+                kCIInputIntensityKey: vignette * 0.7,
+                "inputFalloff": 0.6,
+            ])
+        }
+        return output
+    }
+}
+
+/// Um estilo pronto: um conjunto de ajustes com nome. São estilos próprios do app,
+/// seguindo ideias gerais de tratamento, não cópias de presets comerciais.
+struct PhotoStyle: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let summary: String
+    let adjustments: Adjustments
+
+    static let all: [PhotoStyle] = [
+        PhotoStyle(id: "natural", name: "Natural", summary: "Correção leve, cores fiéis",
+                   adjustments: Adjustments(contrast: 0.10, highlights: -0.10, shadows: 0.10, vibrance: 0.15, sharpness: 0.2)),
+        PhotoStyle(id: "quente", name: "Quente", summary: "Tons dourados, bom para pele e fim de tarde",
+                   adjustments: Adjustments(contrast: 0.08, highlights: -0.15, shadows: 0.10, vibrance: 0.20, temperature: 0.25)),
+        PhotoStyle(id: "frio", name: "Frio", summary: "Tons azulados e limpos",
+                   adjustments: Adjustments(contrast: 0.10, vibrance: 0.10, temperature: -0.20)),
+        PhotoStyle(id: "contrastado", name: "Contrastado", summary: "Cores fortes e pretos profundos",
+                   adjustments: Adjustments(contrast: 0.30, shadows: -0.05, vibrance: 0.30, sharpness: 0.3, vignette: 0.15)),
+        PhotoStyle(id: "suave", name: "Suave", summary: "Claro e delicado, sombras abertas",
+                   adjustments: Adjustments(exposure: 0.08, contrast: -0.15, highlights: -0.30, shadows: 0.30, saturation: -0.08, temperature: 0.05)),
+        PhotoStyle(id: "pb", name: "Preto e branco", summary: "Sem cor, contraste marcado",
+                   adjustments: Adjustments(contrast: 0.25, saturation: -1, sharpness: 0.2, vignette: 0.10)),
+    ]
+
+    static func named(_ id: String?) -> PhotoStyle? {
+        all.first { $0.id == id }
+    }
+}

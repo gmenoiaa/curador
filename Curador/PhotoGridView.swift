@@ -11,6 +11,8 @@ struct PhotoGridView: View {
     var suggestedAlbumName = ""
     /// Quando muda, substitui a seleção (ex.: a seleção sugerida de um momento).
     var preselection: Set<String>?
+    /// Ajustes que já vêm aplicados ao abrir os detalhes de uma foto (ex.: tratamento do álbum).
+    var adjustmentsFor: ((String) -> Adjustments?)?
 
     @State private var selection: Set<String> = []
     @State private var isNamingAlbum = false
@@ -87,7 +89,7 @@ struct PhotoGridView: View {
             Alert(title: Text(feedback.title), message: Text(feedback.message))
         }
         .sheet(item: $detail) { item in
-            PhotoDetailView(asset: item.asset)
+            PhotoDetailView(asset: item.asset, initialAdjustments: adjustmentsFor?(item.id))
         }
     }
 
