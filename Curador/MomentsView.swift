@@ -436,6 +436,9 @@ struct MomentDetailView: View {
     @State private var sceneChoices: [Int: String] = [:]
     /// Andamento de uma exportação feita a partir das cenas.
     @State private var sceneStatus: String?
+    /// As pessoas escolhidas quando as cenas foram montadas.
+    @State private var scenesFocus: Set<Int64>?
+    @State private var scenePhotoCount = 0
     /// Pessoas com nome que aparecem neste momento, da mais para a menos frequente.
     @State private var momentPeople: [PersonCount] = []
     /// Pessoas em que a seleção deve se concentrar (vazio = todas).
@@ -525,7 +528,7 @@ struct MomentDetailView: View {
             if showScenes {
                 MomentScenesView(scenes: scenes, scores: scores, choices: $sceneChoices)
                     .navigationTitle(displayTitle)
-                    .navigationSubtitle(sceneStatus ?? scenes.map { "\($0.count) cenas em \(moment.assetIDs.count) fotos" } ?? "")
+                    .navigationSubtitle(sceneStatus ?? scenes.map { String(localized: "\($0.count) cenas em \(scenePhotoCount) fotos") } ?? "")
                     // As ações valem para a foto destacada de cada cena.
                     .photoActions(
                         selection: Set((scenes ?? []).map { sceneChoices[$0.id] ?? $0.bestID }),
@@ -554,11 +557,6 @@ struct MomentDetailView: View {
                 .fixedSize()
                 .help("Cenas agrupam as fotos parecidas tiradas em sequência e destacam a melhor de cada grupo")
 
-                if showScenes {
-                    Button("Usar a melhor de cada cena") { useSceneChoices() }
-                        .disabled(scenes == nil)
-                        .help("Seleciona a foto destacada de cada cena, pronta para virar álbum")
-                } else {
                 if !momentPeople.isEmpty {
                     Menu {
                         Button("Todas as pessoas") { focus.removeAll() }
@@ -578,6 +576,12 @@ struct MomentDetailView: View {
                     .fixedSize()
                     .help("Escolha as pessoas em que a seleção deve se concentrar. Com pessoas escolhidas, “Sugerir seleção” e a curadoria do Claude só usam as fotos em que elas aparecem.")
                 }
+
+                if showScenes {
+                    Button("Usar a melhor de cada cena") { useSceneChoices() }
+                        .disabled(scenes == nil)
+                        .help("Seleciona a foto destacada de cada cena, pronta para virar álbum")
+                } else {
 
                 Button(suggestion == nil ? "Sugerir seleção" : "Sugerir de novo") {
                     Task { await curateLocally() }
@@ -699,7 +703,8 @@ struct MomentDetailView: View {
         .onChange(of: initialFocus) { _, new in
             focus = new.intersection(momentPeople.map(\.id))
         }
-        .task(id: showScenes) {
+        // As cenas são refeitas quando as pessoas escolhidas mudam.
+        .task(id: "\(showScenes)|\(focus.sorted())") {
             if showScenes { await loadScenes() }
         }
     }
@@ -722,12 +727,20 @@ struct MomentDetailView: View {
         status = String(localized: "Nenhuma foto analisada com \(focusNames.joined(separator: ", "))")
     }
 
-    /// Agrupa o momento em cenas na primeira vez que a visão é aberta.
+    /// Agrupa o momento em cenas ao abrir a visão, e de novo quando as pessoas escolhidas mudam.
+    /// Com pessoas escolhidas, só entram as fotos em que elas aparecem.
     private func loadScenes() async {
-        guard scenes == nil else { return }
+        guard scenes == nil || scenesFocus != focus else { return }
+        let wanted = focus
         isWorking = true
         defer { isWorking = false }
-        let candidates = await candidates()
+        scenes = nil
+        // As cenas são numeradas de novo: as escolhas antigas não valem mais.
+        sceneChoices = [:]
+        let candidates = focused(await candidates())
+        guard !Task.isCancelled else { return }
+        scenesFocus = wanted
+        scenePhotoCount = candidates.count
         let result = await Task.detached(priority: .userInitiated) {
             MomentCurator.scenes(candidates)
         }.value
@@ -994,7 +1007,8 @@ private struct MomentScenesView: View {
                 ProgressView("Separando as cenas…")
             }
         }
-        .task(id: scenes?.count ?? -1) {
+        // Com outro filtro de pessoas, as cenas podem ser outras mesmo com a mesma quantidade.
+        .task(id: scenes?.map(\.assetIDs)) {
             guard let scenes else { return }
             let ids = Set(scenes.flatMap(\.assetIDs))
             assets = Dictionary(uniqueKeysWithValues: library.assets(withIdentifiers: ids).map { ($0.localIdentifier, $0) })
