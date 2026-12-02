@@ -72,15 +72,6 @@ struct PhotoGridView: View {
         .navigationTitle(title)
         .navigationSubtitle(subtitle(total: count))
         .toolbar {
-            ToolbarItem(placement: .navigation) {
-                Button(isSelecting ? "Concluir" : "Selecionar") {
-                    isSelecting.toggle()
-                    if !isSelecting { selection.removeAll() }
-                }
-                .help(isSelecting
-                    ? "Sair do modo de seleção"
-                    : "Selecionar várias fotos, por exemplo para criar um álbum")
-            }
             ToolbarItemGroup {
                 if isSelecting {
                 Button("Selecionar todas", systemImage: "checkmark.circle") {
@@ -103,6 +94,14 @@ struct PhotoGridView: View {
                 .disabled(selection.isEmpty)
                 .help("Criar álbum no Fotos com as fotos selecionadas")
                 }
+
+                Button(isSelecting ? "Concluir" : "Selecionar") {
+                    isSelecting.toggle()
+                    if !isSelecting { selection.removeAll() }
+                }
+                .help(isSelecting
+                    ? "Sair do modo de seleção"
+                    : "Selecionar várias fotos, por exemplo para criar um álbum")
             }
         }
         .alert("Novo álbum", isPresented: $isNamingAlbum) {
