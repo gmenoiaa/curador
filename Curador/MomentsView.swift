@@ -466,9 +466,16 @@ struct MomentDetailView: View {
     /// Quantas candidatas, no máximo, vão para o Claude.
     private static let shortlistLimit = 30
 
-    private var source: PhotoSource {
-        let ids = showOnlySuggestion ? (suggestion ?? moment.assetIDs) : moment.assetIDs
-        let fetch = library.fetch(identifiers: ids)
+    /// Guardada no estado: a grade é refeita quando a fonte muda, e isso só deve acontecer
+    /// quando as fotos mostradas mudam, não a cada redesenho da tela.
+    @State private var source = PhotoSource()
+
+    private var shownIDs: [String] {
+        showOnlySuggestion ? (suggestion ?? moment.assetIDs) : moment.assetIDs
+    }
+
+    private func makeSource() -> PhotoSource {
+        let fetch = library.fetch(identifiers: shownIDs)
         // A busca vem da mais recente para a mais antiga; um momento se lê do começo ao fim.
         return PhotoSource(fetch: fetch, order: Array((0..<fetch.count).reversed()))
     }
@@ -681,6 +688,7 @@ struct MomentDetailView: View {
             hasAPIKey = APIKeyStore.read() != nil
         }
         .errorAlert($failure)
+        .onChange(of: shownIDs, initial: true) { source = makeSource() }
         .onChange(of: initialFocus) { _, new in
             focus = new.intersection(momentPeople.map(\.id))
         }

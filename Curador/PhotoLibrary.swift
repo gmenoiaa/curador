@@ -69,6 +69,10 @@ final class PhotoLibrary: NSObject, PHPhotoLibraryChangeObserver {
         Task { @MainActor in
             guard let current = self.photos,
                   let details = changeInstance.changeDetails(for: current) else { return }
+            // Só troca a lista quando fotos entram ou saem. Mudanças no conteúdo (por exemplo, o download
+            // de uma foto do iCloud durante a análise) não justificam redesenhar todas as telas.
+            if details.hasIncrementalChanges,
+               (details.insertedIndexes?.isEmpty ?? true), (details.removedIndexes?.isEmpty ?? true) { return }
             self.photos = details.fetchResultAfterChanges
         }
     }
