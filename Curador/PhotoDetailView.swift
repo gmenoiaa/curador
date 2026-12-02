@@ -24,6 +24,9 @@ struct PhotoDetailView: View {
 
     @State private var score: PhotoScore?
     @State private var metadata: PhotoMetadata?
+    @State private var hasRAW = false
+    /// Editar a partir do arquivo RAW da câmera, em vez da versão JPEG.
+    @State private var useRAW = false
     @State private var placeName: String?
     @State private var original: NSImage?
     @State private var enhanced: NSImage?
@@ -149,6 +152,9 @@ struct PhotoDetailView: View {
                 } else {
                     MetadataRow(icon: "mappin.slash", text: "Sem localização")
                 }
+                if hasRAW {
+                    MetadataRow(icon: "camera.filters", text: "Versão RAW disponível")
+                }
                 if metadata.isFavorite {
                     MetadataRow(icon: "heart.fill", text: "Favorita no Fotos")
                 }
@@ -198,6 +204,19 @@ struct PhotoDetailView: View {
             Text("Melhorar")
                 .font(.headline)
 
+            if hasRAW {
+                Picker("Versão", selection: $useRAW) {
+                    Text("JPEG").tag(false)
+                    Text("RAW").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .disabled(isWorking)
+                .help("Esta foto tem uma versão RAW da câmera. Escolha de qual versão as melhorias partem.")
+                .onChange(of: useRAW) {
+                    Task { await loadEnhancer() }
+                }
+            }
+
             if let enhancer {
                 Toggle("Luz e cor", isOn: $options.light)
                 Toggle(levelLabel(enhancer), isOn: $options.level)
@@ -207,6 +226,13 @@ struct PhotoDetailView: View {
                     .disabled(enhancer.cropRect == nil && options.customCrop == nil)
 
                 adjustmentControls
+
+                if enhancer.usesRAW {
+                    Text("Editando a partir do RAW: a exposição é aplicada na revelação, com mais margem nas áreas claras e escuras. O resultado é salvo como edição da foto.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 if enhancer.hasForeignEdits {
                     Label("Esta foto já foi editada em outro app. Salvar mantém o resultado, mas aquela edição deixa de poder ser desfeita separadamente.",
@@ -239,7 +265,7 @@ struct PhotoDetailView: View {
             } else {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Preparando sugestões…")
+                    Text(useRAW ? "Revelando o RAW…" : "Preparando sugestões…")
                         .foregroundStyle(.secondary)
                 }
             }
@@ -500,8 +526,17 @@ struct PhotoDetailView: View {
         critique = indexer.store.critique(for: asset.localIdentifier)
         hasAPIKey = APIKeyStore.read() != nil
         hasEdits = await PhotoEnhancer.hasCuradorEdit(asset)
+        hasRAW = PhotoEnhancer.rawResource(for: asset) != nil
+        await loadEnhancer()
+    }
+
+    /// Carrega a foto para edição, a partir do JPEG ou do RAW conforme a escolha.
+    private func loadEnhancer() async {
+        enhancer = nil
+        enhanced = nil
+        loadError = nil
         do {
-            let loaded = try await PhotoEnhancer.load(asset)
+            let loaded = try await PhotoEnhancer.load(asset, useRAW: useRAW)
             // Nivelar fica desligado por padrão: a detecção de horizonte erra em ambientes internos.
             options = EnhancementOptions(light: initialAdjustments == nil, level: false, crop: loaded.cropRect != nil)
             if let initialAdjustments {

@@ -1,6 +1,7 @@
 import AppKit
 import CoreImage
 import Photos
+import UniformTypeIdentifiers
 import Vision
 
 /// Quais melhorias aplicar.
@@ -80,9 +81,48 @@ final class PhotoEnhancer: @unchecked Sendable {
     /// O arquivo da foto no disco (a versão atual, já com edições, se houver).
     var imageURL: URL? { input.fullSizeImageURL }
     private let source: CIImage
+    /// Arquivo RAW usado como fonte, quando o usuário escolheu trabalhar a partir dele.
+    private let rawURL: URL?
     private let lightFilters: [CIFilter]
 
-    static func load(_ asset: PHAsset) async throws -> PhotoEnhancer {
+    /// A edição parte do arquivo RAW da câmera, e não da versão JPEG.
+    var usesRAW: Bool { rawURL != nil }
+
+    /// O recurso RAW desta foto, se ela tiver um (par RAW + JPEG ou foto só em RAW).
+    static func rawResource(for asset: PHAsset) -> PHAssetResource? {
+        PHAssetResource.assetResources(for: asset).first { resource in
+            guard [.photo, .alternatePhoto].contains(resource.type) else { return false }
+            return UTType(resource.uniformTypeIdentifier)?.conforms(to: .rawImage) ?? false
+        }
+    }
+
+    /// Copia o RAW para uma pasta temporária (baixando do iCloud se preciso) e reaproveita nas próximas vezes.
+    private static func rawFile(for resource: PHAssetResource, asset: PHAsset) async throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("curador-raw", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = asset.localIdentifier.replacingOccurrences(of: "/", with: "_")
+        let ext = (resource.originalFilename as NSString).pathExtension
+        let url = folder.appendingPathComponent(name).appendingPathExtension(ext.isEmpty ? "raw" : ext)
+        if FileManager.default.fileExists(atPath: url.path) { return url }
+        let options = PHAssetResourceRequestOptions()
+        options.isNetworkAccessAllowed = true
+        try await PHAssetResourceManager.default().writeData(for: resource, toFile: url, options: options)
+        return url
+    }
+
+    /// Revela o RAW. `exposure` (em pontos) é aplicada na revelação, onde ainda há dados de sobra
+    /// nas áreas claras e escuras; `maxDimension` reduz a imagem para a prévia ficar rápida.
+    private static func developRAW(_ url: URL, exposure: Double = 0, maxDimension: CGFloat? = nil) -> CIImage? {
+        guard let filter = CIRAWFilter(imageURL: url) else { return nil }
+        filter.exposure = Float(exposure)
+        if let maxDimension {
+            let native = max(filter.nativeSize.width, filter.nativeSize.height)
+            if native > 0 { filter.scaleFactor = Float(min(1, maxDimension / native)) }
+        }
+        return filter.outputImage.map(atOrigin)
+    }
+
+    static func load(_ asset: PHAsset, useRAW: Bool = false) async throws -> PhotoEnhancer {
         let options = PHContentEditingInputRequestOptions()
         options.isNetworkAccessAllowed = true
         // Recusar os ajustes existentes faz o Fotos entregar a versão já editada como base.
@@ -104,21 +144,30 @@ final class PhotoEnhancer: @unchecked Sendable {
               let image = CIImage(contentsOf: url, options: [.applyOrientationProperty: true]) else {
             throw EnhancementError.unavailable
         }
+        var rawURL: URL?
+        if useRAW, let resource = rawResource(for: asset) {
+            let file = try await rawFile(for: resource, asset: asset)
+            guard developRAW(file, maxDimension: 64) != nil else { throw EnhancementError.unavailable }
+            rawURL = file
+        }
+        let raw = rawURL
         return await Task.detached(priority: .userInitiated) {
-            PhotoEnhancer(asset: asset, input: input, source: image, hasForeignEdits: foreign.value)
+            PhotoEnhancer(asset: asset, input: input, source: image, rawURL: raw, hasForeignEdits: foreign.value)
         }.value
     }
 
-    private init(asset: PHAsset, input: PHContentEditingInput, source: CIImage, hasForeignEdits: Bool) {
+    private init(asset: PHAsset, input: PHContentEditingInput, source: CIImage, rawURL: URL?, hasForeignEdits: Bool) {
         self.asset = asset
         self.hasForeignEdits = hasForeignEdits
         self.input = input
         self.source = source
+        self.rawURL = rawURL
 
         // A análise roda em uma cópia reduzida; os ajustes valem para qualquer tamanho.
         let extent = source.extent
         let scale = min(1, 1280 / max(extent.width, extent.height))
-        let small = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let small = rawURL.flatMap { Self.developRAW($0, maxDimension: 1280) }
+            ?? source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         lightFilters = small.autoAdjustmentFilters(options: [.redEye: false])
 
         var tilt: Double?
@@ -171,15 +220,22 @@ final class PhotoEnhancer: @unchecked Sendable {
         }
     }
 
-    func render(_ options: EnhancementOptions) -> CIImage {
+    /// `maxDimension` só afeta o RAW, que pode ser revelado já reduzido; os demais casos saem em tamanho cheio.
+    func render(_ options: EnhancementOptions, maxDimension: CGFloat? = nil) -> CIImage {
         var image = source
+        var adjustments = options.adjustments
+        if let rawURL, let developed = Self.developRAW(rawURL, exposure: adjustments.exposure * 2, maxDimension: maxDimension) {
+            image = developed
+            // A exposição já entrou na revelação; não se aplica de novo.
+            adjustments.exposure = 0
+        }
         if options.light {
             for filter in lightFilters {
                 filter.setValue(image, forKey: kCIInputImageKey)
                 image = filter.outputImage ?? image
             }
         }
-        image = options.adjustments.apply(to: image)
+        image = adjustments.apply(to: image)
         if options.level {
             image = Self.straighten(image, degrees: tiltDegrees)
         }
@@ -197,7 +253,7 @@ final class PhotoEnhancer: @unchecked Sendable {
     }
 
     func preview(_ options: EnhancementOptions, maxDimension: CGFloat = 1800) -> NSImage? {
-        var image = render(options)
+        var image = render(options, maxDimension: maxDimension)
         let scale = min(1, maxDimension / max(image.extent.width, image.extent.height))
         image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         guard let rendered = Self.context.createCGImage(image, from: image.extent) else { return nil }
@@ -206,7 +262,7 @@ final class PhotoEnhancer: @unchecked Sendable {
 
     /// Cópia reduzida em JPEG do resultado, para mostrar ao Claude.
     func jpeg(_ options: EnhancementOptions, maxDimension: CGFloat) -> Data? {
-        var image = render(options)
+        var image = render(options, maxDimension: maxDimension)
         let scale = min(1, maxDimension / max(image.extent.width, image.extent.height))
         image = image.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         return Self.context.jpegRepresentation(
