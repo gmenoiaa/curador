@@ -1,0 +1,2914 @@
+{
+  "sourceLanguage": "pt-BR",
+  "strings": {
+    "": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ""
+          }
+        }
+      }
+    },
+    " e ": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " and "
+          }
+        }
+      }
+    },
+    " · %@ rostos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · %@ faces"
+          }
+        }
+      }
+    },
+    " · %@ sem nota": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · %@ unscored"
+          }
+        }
+      }
+    },
+    "%@ (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (%lld)"
+          }
+        }
+      }
+    },
+    "%@ de %@ fotos analisadas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ of %@ photos analyzed"
+          }
+        }
+      }
+    },
+    "%@ fotos analisadas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ photos analyzed"
+          }
+        }
+      }
+    },
+    "%lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld"
+          }
+        }
+      }
+    },
+    "%lld cenas em %lld fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld scenes in %lld photos"
+          }
+        }
+      }
+    },
+    "%lld com erro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld failed"
+          }
+        }
+      }
+    },
+    "%lld de %lld fotos com %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld photos with %@"
+          }
+        }
+      }
+    },
+    "%lld de %lld fotos sugeridas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld photos suggested"
+          }
+        }
+      }
+    },
+    "%lld de %lld selecionadas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld of %lld selected"
+          }
+        }
+      }
+    },
+    "%lld fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photos"
+          }
+        }
+      }
+    },
+    "%lld fotos tratadas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photos treated"
+          }
+        }
+      }
+    },
+    "%lld fotos, uma de cada cena": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photos, one from each scene"
+          }
+        }
+      }
+    },
+    "%lld grupos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld groups"
+          }
+        }
+      }
+    },
+    "%lld juntados": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld merged"
+          }
+        }
+      }
+    },
+    "%lld momentos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld moments"
+          }
+        }
+      }
+    },
+    "%lld momentos com %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld moments with %@"
+          }
+        }
+      }
+    },
+    "%lld pessoas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld people"
+          }
+        }
+      }
+    },
+    "%lld pessoas, %lld rostos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld people, %lld faces"
+          }
+        }
+      }
+    },
+    "%lld puladas (já editadas em outro app)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld skipped (already edited in another app)"
+          }
+        }
+      }
+    },
+    "%lld selecionados": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld selected"
+          }
+        }
+      }
+    },
+    "%lld+": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld+"
+          }
+        }
+      }
+    },
+    "1 foto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 photo"
+          }
+        }
+      }
+    },
+    "A chave da API não foi aceita. Confira a chave nos Ajustes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The API key was not accepted. Check the key in Settings."
+          }
+        }
+      }
+    },
+    "A crítica do Claude falhou": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude's critique failed"
+          }
+        }
+      }
+    },
+    "A crítica do Claude usa sua própria chave da API da Anthropic e é cobrada na sua conta. Crie uma chave em console.anthropic.com.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude's critique uses your own Anthropic API key and is billed to your account. Create a key at console.anthropic.com."
+          }
+        }
+      }
+    },
+    "A curadoria do Claude falhou": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude's curation failed"
+          }
+        }
+      }
+    },
+    "A foto na sua biblioteca será substituída pela versão melhorada. Ela já tem uma edição feita em outro app: essa edição fica incorporada e, se você desfizer depois, a foto volta ao original de antes dela.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo in your library will be replaced by the enhanced version. It already has an edit made in another app: that edit gets baked in and, if you undo later, the photo goes back to the original from before it."
+          }
+        }
+      }
+    },
+    "A foto na sua biblioteca será substituída pela versão melhorada. O original fica guardado e pode ser restaurado.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo in your library will be replaced by the enhanced version. The original is kept and can be restored."
+          }
+        }
+      }
+    },
+    "A foto volta ao original da câmera. Edições anteriores feitas em outros apps não são recuperadas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo goes back to the camera original. Earlier edits made in other apps are not recovered."
+          }
+        }
+      }
+    },
+    "A resposta do Claude veio em um formato inesperado. Tente de novo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude's response came in an unexpected format. Try again."
+          }
+        }
+      }
+    },
+    "Abra os detalhes de uma foto escolhida para ver a prévia com o tratamento.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the details of a chosen photo to preview it with the treatment."
+          }
+        }
+      }
+    },
+    "Abrir Ajustes do Sistema": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open System Settings"
+          }
+        }
+      }
+    },
+    "Abrir Ajustes…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings…"
+          }
+        }
+      }
+    },
+    "Acesso às suas fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Access to your photos"
+          }
+        }
+      }
+    },
+    "Adicione sua chave da API da Anthropic nos Ajustes do Curador.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add your Anthropic API key in Curador's Settings."
+          }
+        }
+      }
+    },
+    "Adicione sua chave da API da Anthropic nos Ajustes para usar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add your Anthropic API key in Settings to use this"
+          }
+        }
+      }
+    },
+    "Agrupando fotos em momentos…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grouping photos into moments…"
+          }
+        }
+      }
+    },
+    "Ajustes finos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fine adjustments"
+          }
+        }
+      }
+    },
+    "Analisar as fotos sem nota": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analyze unscored photos"
+          }
+        }
+      }
+    },
+    "Analisar fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analyze photos"
+          }
+        }
+      }
+    },
+    "Análise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Analysis"
+          }
+        }
+      }
+    },
+    "Ao pedir uma crítica, uma cópia reduzida da foto é enviada à Anthropic. Rostos, notas locais e o restante da biblioteca nunca saem do Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When you ask for a critique, a downsized copy of the photo is sent to Anthropic. Faces, local scores and the rest of the library never leave the Mac."
+          }
+        }
+      }
+    },
+    "Apagar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        }
+      }
+    },
+    "Apagar o índice de rostos?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete the face index?"
+          }
+        }
+      }
+    },
+    "Apagar índice de rostos…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete face index…"
+          }
+        }
+      }
+    },
+    "Aparece na lista de momentos e no nome sugerido do álbum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown in the moments list and in the suggested album name"
+          }
+        }
+      }
+    },
+    "Aplicando o tratamento: %lld de %lld…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applying the treatment: %lld of %lld…"
+          }
+        }
+      }
+    },
+    "Aplicar a %lld fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply to %lld photos"
+          }
+        }
+      }
+    },
+    "Aplicar ajustes do Claude": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply Claude's adjustments"
+          }
+        }
+      }
+    },
+    "Aplicar o tratamento às fotos escolhidas?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply the treatment to the chosen photos?"
+          }
+        }
+      }
+    },
+    "Aplicar tratamento às fotos escolhidas…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply treatment to the chosen photos…"
+          }
+        }
+      }
+    },
+    "As fotos escolhidas serão editadas na sua biblioteca do Fotos com o estilo “%@”. O original de cada uma fica guardado e pode ser restaurado. Fotos que já têm edição de outro app são puladas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The chosen photos will be edited in your Photos library with the “%@” style. Each original is kept and can be restored. Photos already edited in another app are skipped."
+          }
+        }
+      }
+    },
+    "Assunto descentralizado": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off-center subject"
+          }
+        }
+      }
+    },
+    "Assunto muito perto da borda": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subject too close to the edge"
+          }
+        }
+      }
+    },
+    "Atribuir a uma pessoa já nomeada": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign to an already named person"
+          }
+        }
+      }
+    },
+    "Atualizar do Fotos agora": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update from Photos now"
+          }
+        }
+      }
+    },
+    "Até %lld fotos deste momento serão enviadas em tamanho reduzido à API da Anthropic, junto com o lugar, a data e os nomes que você deu às pessoas. O uso é cobrado na sua conta da Anthropic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %lld photos from this moment will be sent, downsized, to the Anthropic API, along with the place, the date and the names you gave to people. Usage is billed to your Anthropic account."
+          }
+        }
+      }
+    },
+    "Até %lld fotos reduzidas deste momento serão enviadas à API da Anthropic para o Claude sugerir um título, com o lugar, a data e os nomes que você deu às pessoas. O uso é cobrado na sua conta da Anthropic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up to %lld downsized photos from this moment will be sent to the Anthropic API so Claude can suggest a title, along with the place, the date and the names you gave to people. Usage is billed to your Anthropic account."
+          }
+        }
+      }
+    },
+    "Baixar do iCloud as fotos que não estão no Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download photos that are not on this Mac from iCloud"
+          }
+        }
+      }
+    },
+    "Cancelar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "Capa sugerida": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested cover"
+          }
+        }
+      }
+    },
+    "Cena %lld · %@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scene %lld · %@ · %@"
+          }
+        }
+      }
+    },
+    "Cenas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scenes"
+          }
+        }
+      }
+    },
+    "Cenas agrupam as fotos parecidas tiradas em sequência e destacam a melhor de cada grupo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scenes group similar photos taken in a row and highlight the best of each group"
+          }
+        }
+      }
+    },
+    "Chave da API": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API key"
+          }
+        }
+      }
+    },
+    "Chave removida.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key removed."
+          }
+        }
+      }
+    },
+    "Chave salva no Keychain deste Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key saved in this Mac's Keychain."
+          }
+        }
+      }
+    },
+    "Clarear escuros": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lift darks"
+          }
+        }
+      }
+    },
+    "Clarear áreas escuras": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brighten dark areas"
+          }
+        }
+      }
+    },
+    "Claro e delicado, sombras abertas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bright and gentle, open shadows"
+          }
+        }
+      }
+    },
+    "Claude (Anthropic)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude (Anthropic)"
+          }
+        }
+      }
+    },
+    "Clique em “Momentos” na barra lateral para ver todos.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click “Moments” in the sidebar to see all of them."
+          }
+        }
+      }
+    },
+    "Com “Otimizar Armazenamento do Mac” ligado no Fotos, muitas fotos ficam só no iCloud. Sem baixá-las, o Curador não consegue dar nota e elas ficam fora das seleções. O download usa a sua rede e pode levar horas na primeira vez.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With “Optimize Mac Storage” turned on in Photos, many photos are only in iCloud. Without downloading them, Curador cannot score them and they are left out of selections. The download uses your network and can take hours the first time."
+          }
+        }
+      }
+    },
+    "Comparando %lld fotos…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comparing %lld photos…"
+          }
+        }
+      }
+    },
+    "Comparar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare"
+          }
+        }
+      }
+    },
+    "Composição": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Composition"
+          }
+        }
+      }
+    },
+    "Concluir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "Confira no antes e depois: a detecção de inclinação pode errar, principalmente em ambientes internos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the before and after: tilt detection can be wrong, especially indoors"
+          }
+        }
+      }
+    },
+    "Continuar análise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume analysis"
+          }
+        }
+      }
+    },
+    "Contrastado": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punchy"
+          }
+        }
+      }
+    },
+    "Contraste": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contrast"
+          }
+        }
+      }
+    },
+    "Cores fortes e pretos profundos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strong colors and deep blacks"
+          }
+        }
+      }
+    },
+    "Correção leve, cores fiéis": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light correction, true colors"
+          }
+        }
+      }
+    },
+    "Corte (enquadramento já está bom)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crop (framing is already good)"
+          }
+        }
+      }
+    },
+    "Corte do Claude": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude's crop"
+          }
+        }
+      }
+    },
+    "Corte sugerido": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggested crop"
+          }
+        }
+      }
+    },
+    "Criar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create"
+          }
+        }
+      }
+    },
+    "Criar álbum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create album"
+          }
+        }
+      }
+    },
+    "Criar álbum no Fotos com as fotos selecionadas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Create an album in Photos with the selected photos"
+          }
+        }
+      }
+    },
+    "Crítica do Claude": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude's critique"
+          }
+        }
+      }
+    },
+    "Curadoria do Claude…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude's curation…"
+          }
+        }
+      }
+    },
+    "Desfaz a junção do momento selecionado": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undoes the merge of the selected moment"
+          }
+        }
+      }
+    },
+    "Desfazer a edição do Curador?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo Curador's edit?"
+          }
+        }
+      }
+    },
+    "Desfazer edição do Curador…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo Curador's edit…"
+          }
+        }
+      }
+    },
+    "Duas cópias reduzidas desta foto (original e resultado) serão enviadas à API da Anthropic para o Claude corrigir os ajustes. O uso é cobrado na sua conta da Anthropic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two downsized copies of this photo (original and result) will be sent to the Anthropic API so Claude can correct the adjustments. Usage is billed to your Anthropic account."
+          }
+        }
+      }
+    },
+    "Editando a partir do RAW: a exposição é aplicada na revelação, com mais margem nas áreas claras e escuras. O resultado é salvo como edição da foto.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editing from the RAW: exposure is applied during development, with more headroom in bright and dark areas. The result is saved as an edit of the photo."
+          }
+        }
+      }
+    },
+    "Enquadramento": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Framing"
+          }
+        }
+      }
+    },
+    "Enviar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send"
+          }
+        }
+      }
+    },
+    "Enviar esta foto para a Anthropic?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send this photo to Anthropic?"
+          }
+        }
+      }
+    },
+    "Enviar fotos deste momento para a Anthropic?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send photos from this moment to Anthropic?"
+          }
+        }
+      }
+    },
+    "Erro da API (%lld): %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API error (%lld): %@"
+          }
+        }
+      }
+    },
+    "Escolha as pessoas em que a seleção deve se concentrar. Com pessoas escolhidas, “Sugerir seleção” e a curadoria do Claude só usam as fotos em que elas aparecem.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the people the selection should focus on. With people chosen, “Suggest selection” and Claude's curation only use the photos they appear in."
+          }
+        }
+      }
+    },
+    "Escolha dois ou mais momentos para virar um só, ou separe um que você juntou": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose two or more moments to merge into one, or split one you merged"
+          }
+        }
+      }
+    },
+    "Escolhe as melhores fotos deste momento, sem repetir cenas e cobrindo as pessoas e o decorrer do evento": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Picks the best photos of this moment, without repeating scenes and covering the people and the course of the event"
+          }
+        }
+      }
+    },
+    "Esta foto ainda não tem nota.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo has no score yet."
+          }
+        }
+      }
+    },
+    "Esta foto já foi editada em outro app. Salvar mantém o resultado, mas aquela edição deixa de poder ser desfeita separadamente.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo was already edited in another app. Saving keeps the result, but that edit can no longer be undone separately."
+          }
+        }
+      }
+    },
+    "Esta foto tem uma versão RAW da câmera. Escolha de qual versão as melhorias partem.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo has a camera RAW version. Choose which version the enhancements start from."
+          }
+        }
+      }
+    },
+    "Estilos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Styles"
+          }
+        }
+      }
+    },
+    "Estética": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aesthetics"
+          }
+        }
+      }
+    },
+    "Exposição": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exposure"
+          }
+        }
+      }
+    },
+    "Favorita no Fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorite in Photos"
+          }
+        }
+      }
+    },
+    "Fechar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
+    "Foto revertida ao original.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo reverted to the original."
+          }
+        }
+      }
+    },
+    "Fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos"
+          }
+        }
+      }
+    },
+    "Fotos com qualquer uma das pessoas, ou só as que têm todas juntas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos with any of the people, or only those with all of them together"
+          }
+        }
+      }
+    },
+    "Frio": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cool"
+          }
+        }
+      }
+    },
+    "Geral": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overall"
+          }
+        }
+      }
+    },
+    "Grava como edição da foto; o original fica guardado e pode ser restaurado": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saves as an edit of the photo; the original is kept and can be restored"
+          }
+        }
+      }
+    },
+    "Horizonte inclinado (%@°)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tilted horizon (%@°)"
+          }
+        }
+      }
+    },
+    "Informações": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Info"
+          }
+        }
+      }
+    },
+    "JPEG": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JPEG"
+          }
+        }
+      }
+    },
+    "Juntar momentos…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge moments…"
+          }
+        }
+      }
+    },
+    "Juntar selecionados": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merge selected"
+          }
+        }
+      }
+    },
+    "Libere o acesso em Ajustes do Sistema › Privacidade e Segurança › Fotos e abra o Curador novamente.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow access in System Settings › Privacy & Security › Photos, then open Curador again."
+          }
+        }
+      }
+    },
+    "Limite de uso da API atingido. Tente de novo em instantes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API usage limit reached. Try again in a moment."
+          }
+        }
+      }
+    },
+    "Limpar seleção": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear selection"
+          }
+        }
+      }
+    },
+    "Luz e cor": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light and color"
+          }
+        }
+      }
+    },
+    "Matiz": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tint"
+          }
+        }
+      }
+    },
+    "Melhor nota": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best score"
+          }
+        }
+      }
+    },
+    "Melhorada": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enhanced"
+          }
+        }
+      }
+    },
+    "Melhorar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enhance"
+          }
+        }
+      }
+    },
+    "Momento": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moment"
+          }
+        }
+      }
+    },
+    "Momentos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moments"
+          }
+        }
+      }
+    },
+    "Momentos são grupos de 10 ou mais fotos próximas no tempo e no lugar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moments are groups of 10 or more photos close in time and place."
+          }
+        }
+      }
+    },
+    "Mostrar só fotos com nota a partir deste valor": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show only photos scored at or above this value"
+          }
+        }
+      }
+    },
+    "Muito espaço acima do rosto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too much space above the face"
+          }
+        }
+      }
+    },
+    "Natural": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natural"
+          }
+        }
+      }
+    },
+    "Nenhum momento com %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No moments with %@"
+          }
+        }
+      }
+    },
+    "Nenhum momento encontrado": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No moments found"
+          }
+        }
+      }
+    },
+    "Nenhum rosto para nomear": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No faces to name"
+          }
+        }
+      }
+    },
+    "Nenhuma foto analisada com %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No analyzed photos with %@"
+          }
+        }
+      }
+    },
+    "Nenhuma foto encontrada": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No photos found"
+          }
+        }
+      }
+    },
+    "Nitidez": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharpness"
+          }
+        }
+      }
+    },
+    "Nivelar (%@° detectado)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Straighten (%@° detected)"
+          }
+        }
+      }
+    },
+    "Nivelar (já está reta)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Straighten (already level)"
+          }
+        }
+      }
+    },
+    "Nome": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name"
+          }
+        }
+      }
+    },
+    "Nome do álbum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Album name"
+          }
+        }
+      }
+    },
+    "Nota": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Score"
+          }
+        }
+      }
+    },
+    "Nota %@, ver detalhes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Score %@, view details"
+          }
+        }
+      }
+    },
+    "Nota do Claude": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude's score"
+          }
+        }
+      }
+    },
+    "Nota do Claude %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude's score %@"
+          }
+        }
+      }
+    },
+    "Nota mínima": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimum score"
+          }
+        }
+      }
+    },
+    "Novo álbum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New album"
+          }
+        }
+      }
+    },
+    "Não foi possível carregar a foto original para edição.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original photo could not be loaded for editing."
+          }
+        }
+      }
+    },
+    "Não foi possível concluir": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not complete"
+          }
+        }
+      }
+    },
+    "Não foi possível criar o álbum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not create the album"
+          }
+        }
+      }
+    },
+    "Não foi possível desfazer a edição": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not undo the edit"
+          }
+        }
+      }
+    },
+    "Não foi possível ler a biblioteca do Fotos (%@). Ela precisa estar na pasta Imagens.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Photos library could not be read (%@). It must be in the Pictures folder."
+          }
+        }
+      }
+    },
+    "Não foi possível preparar a foto para envio.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo could not be prepared for sending."
+          }
+        }
+      }
+    },
+    "Não foi possível refinar os ajustes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not refine the adjustments"
+          }
+        }
+      }
+    },
+    "Não foi possível salvar a chave.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The key could not be saved."
+          }
+        }
+      }
+    },
+    "Não foi possível salvar no Fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save to Photos"
+          }
+        }
+      }
+    },
+    "Não foi possível sugerir o título": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not suggest the title"
+          }
+        }
+      }
+    },
+    "Não foi possível sugerir os títulos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not suggest the titles"
+          }
+        }
+      }
+    },
+    "Não foi possível usar as pessoas do Fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not use the people from Photos"
+          }
+        }
+      }
+    },
+    "O Claude compara o original com o resultado e corrige os valores": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude compares the original with the result and corrects the values"
+          }
+        }
+      }
+    },
+    "O Claude escolheu %lld de %lld fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude chose %lld of %lld photos"
+          }
+        }
+      }
+    },
+    "O Claude escolheu %lld fotos com %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude chose %lld photos with %@"
+          }
+        }
+      }
+    },
+    "O Claude está escolhendo entre %lld fotos…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude is choosing among %lld photos…"
+          }
+        }
+      }
+    },
+    "O Claude não sugeriu ajustes de luz e cor.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude suggested no light or color adjustments."
+          }
+        }
+      }
+    },
+    "O Claude recusou este pedido (categoria: %@). Tente de novo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude declined this request (category: %@). Try again."
+          }
+        }
+      }
+    },
+    "O Claude recusou este pedido. Tente de novo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude declined this request. Try again."
+          }
+        }
+      }
+    },
+    "O Claude sugere um título a partir de algumas fotos do momento": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude suggests a title from a few photos of the moment"
+          }
+        }
+      }
+    },
+    "O Claude sugere um título para os %lld momentos mais recentes que ainda não têm": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude suggests a title for the %lld most recent moments that don't have one yet"
+          }
+        }
+      }
+    },
+    "O Claude vê as candidatas e escolhe o conjunto que conta a história do momento": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude looks at the candidates and picks the set that tells the story of the moment"
+          }
+        }
+      }
+    },
+    "O Curador precisa de acesso à biblioteca do app Fotos para filtrar, avaliar e organizar suas imagens.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Curador needs access to your Photos library to filter, score and organize your pictures."
+          }
+        }
+      }
+    },
+    "O banco do Fotos tem um formato que o Curador não reconhece (%@). Pode ter mudado nesta versão do macOS.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Photos database has a format Curador does not recognize (%@). It may have changed in this version of macOS."
+          }
+        }
+      }
+    },
+    "O serviço da Anthropic está indisponível no momento. Tente de novo em instantes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Anthropic service is unavailable right now. Try again in a moment."
+          }
+        }
+      }
+    },
+    "O álbum será criado no app Fotos com %lld foto(s).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The album will be created in the Photos app with %lld photo(s)."
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "Observações": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes"
+          }
+        }
+      }
+    },
+    "Ocasião (opcional): ex. aniversário de 10 anos da Ana": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Occasion (optional): e.g. Ana's 10th birthday"
+          }
+        }
+      }
+    },
+    "Ordem": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Order"
+          }
+        }
+      }
+    },
+    "Ordenar por data ou pela nota": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sort by date or by score"
+          }
+        }
+      }
+    },
+    "Origem das pessoas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People source"
+          }
+        }
+      }
+    },
+    "Original": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original"
+          }
+        }
+      }
+    },
+    "Os grupos e os nomes das pessoas serão perdidos. Suas fotos e as notas não são alteradas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The groups and people's names will be lost. Your photos and scores are not changed."
+          }
+        }
+      }
+    },
+    "Para cada um dos %lld momentos mais recentes sem título, até %lld fotos reduzidas serão enviadas à API da Anthropic, com o lugar, a data e os nomes que você deu às pessoas. O uso é cobrado na sua conta da Anthropic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For each of the %lld most recent untitled moments, up to %lld downsized photos will be sent to the Anthropic API, along with the place, the date and the names you gave to people. Usage is billed to your Anthropic account."
+          }
+        }
+      }
+    },
+    "Para fotos contra a luz ou de palco: clareia as pessoas e as regiões escuras sem estourar o fundo. A intensidade fica em “Clarear escuros”, nos ajustes abaixo.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For backlit or stage photos: brightens people and dark regions without blowing out the background. The strength is under “Lift darks”, in the adjustments below."
+          }
+        }
+      }
+    },
+    "Para melhorar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To improve"
+          }
+        }
+      }
+    },
+    "Para usar, adicione sua chave da API da Anthropic nos Ajustes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To use this, add your Anthropic API key in Settings."
+          }
+        }
+      }
+    },
+    "Parece foto de registro (documento, captura de tela…)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looks like a record photo (document, screenshot…)"
+          }
+        }
+      }
+    },
+    "Pausar análise": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause analysis"
+          }
+        }
+      }
+    },
+    "Pedir crítica ao Claude…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask Claude for a critique…"
+          }
+        }
+      }
+    },
+    "Pedir de novo…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask again…"
+          }
+        }
+      }
+    },
+    "Perguntar antes de cada envio": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask before each send"
+          }
+        }
+      }
+    },
+    "Permitir acesso": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow access"
+          }
+        }
+      }
+    },
+    "Pessoas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People"
+          }
+        }
+      }
+    },
+    "Pessoas do Fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People from Photos"
+          }
+        }
+      }
+    },
+    "Pessoas do app Fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "People from the Photos app"
+          }
+        }
+      }
+    },
+    "Pontos fortes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strengths"
+          }
+        }
+      }
+    },
+    "Por quê?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why?"
+          }
+        }
+      }
+    },
+    "Pouca nitidez": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low sharpness"
+          }
+        }
+      }
+    },
+    "Preparando %lld fotos…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing %lld photos…"
+          }
+        }
+      }
+    },
+    "Preparando sugestões…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing suggestions…"
+          }
+        }
+      }
+    },
+    "Preto e branco": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Black and white"
+          }
+        }
+      }
+    },
+    "Qualquer um": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anyone"
+          }
+        }
+      }
+    },
+    "Quente": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warm"
+          }
+        }
+      }
+    },
+    "RAW": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RAW"
+          }
+        }
+      }
+    },
+    "Realces": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highlights"
+          }
+        }
+      }
+    },
+    "Recentes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent"
+          }
+        }
+      }
+    },
+    "Reconhecimento do Curador": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Curador's recognition"
+          }
+        }
+      }
+    },
+    "Refinar com o Claude…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refine with Claude…"
+          }
+        }
+      }
+    },
+    "Remover": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "Remover nome": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove name"
+          }
+        }
+      }
+    },
+    "Renomear": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename"
+          }
+        }
+      }
+    },
+    "Renomear pessoa": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename person"
+          }
+        }
+      }
+    },
+    "Renomear…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rename…"
+          }
+        }
+      }
+    },
+    "Revelando o RAW…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Developing the RAW…"
+          }
+        }
+      }
+    },
+    "Rosto cortado pela borda": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face cut off by the edge"
+          }
+        }
+      }
+    },
+    "Rostos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faces"
+          }
+        }
+      }
+    },
+    "Rostos cortados pela borda": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faces cut off by the edge"
+          }
+        }
+      }
+    },
+    "Rostos pequenos na cena": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Small faces in the scene"
+          }
+        }
+      }
+    },
+    "Rostos sem nome": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unnamed faces"
+          }
+        }
+      }
+    },
+    "Sair do modo de seleção": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leave selection mode"
+          }
+        }
+      }
+    },
+    "Salva no Keychain": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved in Keychain"
+          }
+        }
+      }
+    },
+    "Salvar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
+    "Salvar chave": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save key"
+          }
+        }
+      }
+    },
+    "Salvar esta versão no Fotos?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save this version to Photos?"
+          }
+        }
+      }
+    },
+    "Salvar no Fotos…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save to Photos…"
+          }
+        }
+      }
+    },
+    "Salvar nome": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save name"
+          }
+        }
+      }
+    },
+    "Salvo no Fotos. O original continua guardado.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to Photos. The original is still kept."
+          }
+        }
+      }
+    },
+    "Saturação": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saturation"
+          }
+        }
+      }
+    },
+    "Se já existir alguém com esse nome, as duas pessoas serão unidas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If someone already has this name, the two people will be merged."
+          }
+        }
+      }
+    },
+    "Seleciona a foto destacada de cada cena, pronta para virar álbum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selects the highlighted photo of each scene, ready to become an album"
+          }
+        }
+      }
+    },
+    "Selecionar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select"
+          }
+        }
+      }
+    },
+    "Selecionar todas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select all"
+          }
+        }
+      }
+    },
+    "Selecionar todas as %lld fotos mostradas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select all %lld photos shown"
+          }
+        }
+      }
+    },
+    "Selecionar várias fotos, por exemplo para criar um álbum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select several photos, for example to create an album"
+          }
+        }
+      }
+    },
+    "Sem acesso às fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No access to photos"
+          }
+        }
+      }
+    },
+    "Sem cor, contraste marcado": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No color, strong contrast"
+          }
+        }
+      }
+    },
+    "Sem localização": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No location"
+          }
+        }
+      }
+    },
+    "Separando as cenas…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Separating the scenes…"
+          }
+        }
+      }
+    },
+    "Separar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Split"
+          }
+        }
+      }
+    },
+    "Sombras": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shadows"
+          }
+        }
+      }
+    },
+    "Suave": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soft"
+          }
+        }
+      }
+    },
+    "Sugerindo títulos: %lld de %lld…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggesting titles: %lld of %lld…"
+          }
+        }
+      }
+    },
+    "Sugerir de novo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggest again"
+          }
+        }
+      }
+    },
+    "Sugerir seleção": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggest selection"
+          }
+        }
+      }
+    },
+    "Sugerir título": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggest title"
+          }
+        }
+      }
+    },
+    "Sugerir títulos com o Claude?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggest titles with Claude?"
+          }
+        }
+      }
+    },
+    "Sugerir títulos…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggest titles…"
+          }
+        }
+      }
+    },
+    "Temperatura": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temperature"
+          }
+        }
+      }
+    },
+    "Tenta de novo as fotos que não puderam ser lidas. As que só estão no iCloud são baixadas, se isso estiver permitido nos Ajustes. Pode levar horas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retries the photos that could not be read. Photos that are only in iCloud are downloaded, if that is allowed in Settings. This can take hours."
+          }
+        }
+      }
+    },
+    "Todas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
+          }
+        }
+      }
+    },
+    "Todas as fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All photos"
+          }
+        }
+      }
+    },
+    "Todas as pessoas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All people"
+          }
+        }
+      }
+    },
+    "Todos juntos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All together"
+          }
+        }
+      }
+    },
+    "Tons azulados e limpos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clean, bluish tones"
+          }
+        }
+      }
+    },
+    "Tons dourados, bom para pele e fim de tarde": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Golden tones, good for skin and late afternoon"
+          }
+        }
+      }
+    },
+    "Transforma os momentos selecionados em um só": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turns the selected moments into one"
+          }
+        }
+      }
+    },
+    "Tratamento do álbum: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Album treatment: %@"
+          }
+        }
+      }
+    },
+    "Título do momento": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moment title"
+          }
+        }
+      }
+    },
+    "Uma cópia reduzida desta foto será enviada à API da Anthropic para o Claude avaliar. O uso é cobrado na sua conta da Anthropic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A downsized copy of this photo will be sent to the Anthropic API for Claude to evaluate. Usage is billed to your Anthropic account."
+          }
+        }
+      }
+    },
+    "Uma linha sobre o que foi este momento. O Claude usa como contexto na curadoria e no título.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One line about what this moment was. Claude uses it as context for the curation and the title."
+          }
+        }
+      }
+    },
+    "Usar a melhor de cada cena": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the best of each scene"
+          }
+        }
+      }
+    },
+    "Usar o corte do Claude": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Claude's crop"
+          }
+        }
+      }
+    },
+    "Use “Analisar fotos” na barra lateral para encontrar as pessoas nas suas fotos.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use “Analyze photos” in the sidebar to find the people in your photos."
+          }
+        }
+      }
+    },
+    "Ver detalhes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View details"
+          }
+        }
+      }
+    },
+    "Ver detalhes da nota": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View score details"
+          }
+        }
+      }
+    },
+    "Ver os rostos deste grupo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View the faces in this group"
+          }
+        }
+      }
+    },
+    "Ver só a seleção": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show selection only"
+          }
+        }
+      }
+    },
+    "Versão": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version"
+          }
+        }
+      }
+    },
+    "Versão RAW disponível": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RAW version available"
+          }
+        }
+      }
+    },
+    "Viagem": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trip"
+          }
+        }
+      }
+    },
+    "Vibração": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrance"
+          }
+        }
+      }
+    },
+    "Vinheta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vignette"
+          }
+        }
+      }
+    },
+    "Visão": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View"
+          }
+        }
+      }
+    },
+    "Voltar ao original": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revert to original"
+          }
+        }
+      }
+    },
+    "Zerar ajustes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset adjustments"
+          }
+        }
+      }
+    },
+    "colunas de pessoas ou rostos ausentes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "people or face columns missing"
+          }
+        }
+      }
+    },
+    "sem acesso": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no access"
+          }
+        }
+      }
+    },
+    "sk-ant-…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sk-ant-…"
+          }
+        }
+      }
+    },
+    "Álbum criado": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Album created"
+          }
+        }
+      }
+    },
+    "“%@” foi criado no Fotos com %lld foto(s).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” was created in Photos with %lld photo(s)."
+          }
+        }
+      }
+    },
+    "“Pessoas do app Fotos” usa as pessoas que você já nomeou no Fotos. O Curador lê o banco interno da biblioteca, só para leitura. Não é uma interface oficial da Apple: pode deixar de funcionar em uma versão futura do macOS, e nesse caso basta voltar para o reconhecimento do Curador.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“People from the Photos app” uses the people you already named in Photos. Curador reads the library's internal database, read-only. This is not an official Apple interface: it may stop working in a future version of macOS, in which case just switch back to Curador's recognition."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

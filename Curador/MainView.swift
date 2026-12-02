@@ -307,10 +307,10 @@ private struct IndexingStatusView: View {
 
     private func summary(total: Int, done: Bool) -> String {
         var text = done
-            ? "\(indexer.processed.formatted()) fotos analisadas"
-            : "\(indexer.processed.formatted()) de \(total.formatted()) fotos analisadas"
-        if indexer.failed > 0 { text += " · \(indexer.failed.formatted()) sem nota" }
-        if usesOwnFaces { text += " · \(indexer.faceCount.formatted()) rostos" }
+            ? String(localized: "\(indexer.processed.formatted()) fotos analisadas")
+            : String(localized: "\(indexer.processed.formatted()) de \(total.formatted()) fotos analisadas")
+        if indexer.failed > 0 { text += String(localized: " · \(indexer.failed.formatted()) sem nota") }
+        if usesOwnFaces { text += String(localized: " · \(indexer.faceCount.formatted()) rostos") }
         return text
     }
 

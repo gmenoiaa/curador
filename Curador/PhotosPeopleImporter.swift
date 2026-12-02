@@ -30,9 +30,9 @@ enum PhotosImportError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unreadable(let detail):
-            "Não foi possível ler a biblioteca do Fotos (\(detail)). Ela precisa estar na pasta Imagens."
+            String(localized: "Não foi possível ler a biblioteca do Fotos (\(detail)). Ela precisa estar na pasta Imagens.")
         case .unexpectedFormat(let detail):
-            "O banco do Fotos tem um formato que o Curador não reconhece (\(detail)). Pode ter mudado nesta versão do macOS."
+            String(localized: "O banco do Fotos tem um formato que o Curador não reconhece (\(detail)). Pode ter mudado nesta versão do macOS.")
         }
     }
 }
@@ -61,7 +61,7 @@ enum PhotosPeopleImporter {
         // `immutable` evita tocar nos arquivos de bloqueio que o Fotos usa enquanto está aberto.
         let uri = "file:" + (path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path) + "?mode=ro&immutable=1"
         guard sqlite3_open_v2(uri, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK, let db else {
-            let detail = db.map { String(cString: sqlite3_errmsg($0)) } ?? "sem acesso"
+            let detail = db.map { String(cString: sqlite3_errmsg($0)) } ?? String(localized: "sem acesso")
             sqlite3_close(db)
             throw PhotosImportError.unreadable(detail)
         }
@@ -91,7 +91,7 @@ enum PhotosPeopleImporter {
         let assetLink = ["ZASSETFORFACE", "ZASSET"].first(where: faceColumns.contains)
         guard let personLink, let assetLink, personColumns.contains("ZFULLNAME"),
               faceColumns.isSuperset(of: ["ZCENTERX", "ZCENTERY", "ZSIZE"]) else {
-            throw PhotosImportError.unexpectedFormat("colunas de pessoas ou rostos ausentes")
+            throw PhotosImportError.unexpectedFormat(String(localized: "colunas de pessoas ou rostos ausentes"))
         }
 
         // Pessoas com nome. Uma pessoa fundida em outra aponta para a que ficou.

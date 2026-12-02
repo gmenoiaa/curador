@@ -67,7 +67,7 @@ enum ClaudeMomentCurator {
     - prefira expressão e emoção a perfeição técnica; a nota local é só um apoio;
     - deixe de fora fotos fracas mesmo que isso reduza o conjunto.
 
-    Não tente identificar quem são as pessoas além dos nomes fornecidos. Escreva em português do Brasil. \
+    Não tente identificar quem são as pessoas além dos nomes fornecidos. \(AppLanguage.claudeInstruction) \
     O título deve ser curto (até 5 palavras), dizer a ocasião ou o lugar, e não incluir a data.
 
     Escolha também um único estilo de tratamento para o álbum inteiro, para as fotos terem a mesma cara:
@@ -192,7 +192,7 @@ enum ClaudeMomentTitler {
     Você dá títulos a álbuns de fotos de família. Recebe algumas fotos de um momento (uma festa, um passeio, \
     uma viagem), com lugar, data e as pessoas presentes, e devolve um título curto para o álbum.
 
-    Regras do título: até 5 palavras; em português do Brasil; só a primeira palavra e nomes próprios com \
+    Regras do título: até 5 palavras; em \(AppLanguage.claudeName); só a primeira palavra e nomes próprios com \
     maiúscula; sem data, sem aspas e sem ponto final. Diga a ocasião quando ela for clara nas fotos \
     (aniversário, formatura, Natal, praia) e inclua o lugar quando ele ajudar a distinguir o momento. \
     Use nomes de pessoas só se a ocasião informada pelo dono os citar. Se as fotos não revelarem a ocasião, \

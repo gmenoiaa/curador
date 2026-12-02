@@ -111,7 +111,7 @@ struct MomentsView: View {
                 }
             }
             .navigationTitle("Momentos")
-            .navigationSubtitle(titleProgress ?? (isMerging ? "\(picked.count) selecionados" : (visibleMoments.map { focus.isEmpty ? "\($0.count) momentos" : "\($0.count) momentos com \(focusText)" } ?? "")))
+            .navigationSubtitle(titleProgress ?? (isMerging ? String(localized: "\(picked.count) selecionados") : (visibleMoments.map { focus.isEmpty ? String(localized: "\($0.count) momentos") : String(localized: "\($0.count) momentos com \(focusText)") } ?? "")))
             .toolbar {
                 ToolbarItemGroup {
                     if isMerging {
@@ -210,7 +210,7 @@ extension MomentsView {
         let batch = Array(untitled.prefix(Self.titleBatch))
         defer { titleProgress = nil }
         for (index, moment) in batch.enumerated() {
-            titleProgress = "Sugerindo títulos: \(index + 1) de \(batch.count)…"
+            titleProgress = String(localized: "Sugerindo títulos: \(index + 1) de \(batch.count)…")
             do {
                 let title = try await MomentTitling.suggest(
                     for: moment, scores: scores, people: people, library: library, store: indexer.store
@@ -218,7 +218,7 @@ extension MomentsView {
                 indexer.store.saveMomentTitle(title, for: moment.id)
                 titles[moment.id] = title
             } catch {
-                titleError = PresentedError(error, title: "Não foi possível sugerir os títulos")
+                titleError = PresentedError(error, title: String(localized: "Não foi possível sugerir os títulos"))
                 return
             }
         }
@@ -391,7 +391,7 @@ private struct MomentCard: View {
 
     /// Com título, o lugar desce para a segunda linha; a data só aparece se não for ela o título.
     private var subtitle: String {
-        var parts = ["\(moment.assetIDs.count) fotos"]
+        var parts = [String(localized: "\(moment.assetIDs.count) fotos")]
         if title != nil, let place { parts.append(place) }
         if title != nil || place != nil { parts.append(moment.dateText) }
         return parts.joined(separator: " · ")
@@ -452,9 +452,9 @@ struct MomentDetailView: View {
     private var focusLabel: String {
         let names = focusNames
         switch names.count {
-        case 0: return "Todas as pessoas"
-        case 1, 2: return names.joined(separator: " e ")
-        default: return "\(names.count) pessoas"
+        case 0: return String(localized: "Todas as pessoas")
+        case 1, 2: return names.joined(separator: String(localized: " e "))
+        default: return String(localized: "\(names.count) pessoas")
         }
     }
 
@@ -505,7 +505,7 @@ struct MomentDetailView: View {
             )
             saveTitle()
         } catch {
-            failure = PresentedError(error, title: "Não foi possível sugerir o título")
+            failure = PresentedError(error, title: String(localized: "Não foi possível sugerir o título"))
         }
     }
 
@@ -712,7 +712,7 @@ struct MomentDetailView: View {
 
     /// Avisa quando nenhuma foto do momento tem as pessoas escolhidas.
     private func reportEmptyFocus() {
-        status = "Nenhuma foto analisada com \(focusNames.joined(separator: ", "))"
+        status = String(localized: "Nenhuma foto analisada com \(focusNames.joined(separator: ", "))")
     }
 
     /// Agrupa o momento em cenas na primeira vez que a visão é aberta.
@@ -725,7 +725,7 @@ struct MomentDetailView: View {
             MomentCurator.scenes(candidates)
         }.value
         scenes = result
-        status = "\(result.count) cenas em \(candidates.count) fotos"
+        status = String(localized: "\(result.count) cenas em \(candidates.count) fotos")
     }
 
     /// Transforma a escolha de cada cena na seleção do momento.
@@ -736,13 +736,13 @@ struct MomentDetailView: View {
         suggestion = chosen
         showOnlySuggestion = true
         showScenes = false
-        status = "\(chosen.count) fotos, uma de cada cena"
+        status = String(localized: "\(chosen.count) fotos, uma de cada cena")
     }
 
     private func apply(_ curation: MomentCuration) {
         self.curation = curation
         suggestion = curation.picks.map(\.assetID)
-        status = "O Claude escolheu \(curation.picks.count) de \(moment.assetIDs.count) fotos"
+        status = String(localized: "O Claude escolheu \(curation.picks.count) de \(moment.assetIDs.count) fotos")
     }
 
     /// Grava o tratamento do álbum em cada foto escolhida, como edição reversível no Fotos.
@@ -755,7 +755,7 @@ struct MomentDetailView: View {
         })
         var done = 0, skipped = 0, failed = 0
         for (index, pick) in curation.picks.enumerated() {
-            status = "Aplicando o tratamento: \(index + 1) de \(curation.picks.count)…"
+            status = String(localized: "Aplicando o tratamento: \(index + 1) de \(curation.picks.count)…")
             guard let asset = assets[pick.assetID], let treatment = curation.treatment(for: pick.assetID) else {
                 failed += 1
                 continue
@@ -775,9 +775,9 @@ struct MomentDetailView: View {
                 failed += 1
             }
         }
-        var parts = ["\(done) fotos tratadas"]
-        if skipped > 0 { parts.append("\(skipped) puladas (já editadas em outro app)") }
-        if failed > 0 { parts.append("\(failed) com erro") }
+        var parts = [String(localized: "\(done) fotos tratadas")]
+        if skipped > 0 { parts.append(String(localized: "\(skipped) puladas (já editadas em outro app)")) }
+        if failed > 0 { parts.append(String(localized: "\(failed) com erro")) }
         status = parts.joined(separator: " · ")
     }
 
@@ -790,7 +790,7 @@ struct MomentDetailView: View {
         var prints = store.featurePrints(for: ids)
         let missing = library.assets(withIdentifiers: Set(ids.filter { prints[$0] == nil }))
         if !missing.isEmpty {
-            status = "Comparando \(missing.count) fotos…"
+            status = String(localized: "Comparando \(missing.count) fotos…")
             let computed = await MomentCurator.featurePrints(for: missing)
             store.saveFeaturePrints(computed)
             prints.merge(computed) { current, _ in current }
@@ -822,8 +822,8 @@ struct MomentDetailView: View {
         curation = nil
         suggestion = chosen
         status = focus.isEmpty
-            ? "\(chosen.count) de \(moment.assetIDs.count) fotos sugeridas"
-            : "\(chosen.count) de \(candidates.count) fotos com \(focusNames.joined(separator: ", "))"
+            ? String(localized: "\(chosen.count) de \(moment.assetIDs.count) fotos sugeridas")
+            : String(localized: "\(chosen.count) de \(candidates.count) fotos com \(focusNames.joined(separator: ", "))")
     }
 
     private func curateWithClaude() async {
@@ -844,7 +844,7 @@ struct MomentDetailView: View {
         let assets = Dictionary(uniqueKeysWithValues: library.assets(withIdentifiers: Set(shortlist)).map { ($0.localIdentifier, $0) })
         let names = Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0.name) })
 
-        status = "Preparando \(shortlist.count) fotos…"
+        status = String(localized: "Preparando \(shortlist.count) fotos…")
         var entries: [ClaudeMomentCurator.Entry] = []
         for id in shortlist {
             guard let asset = assets[id], let candidate = byID[id],
@@ -855,7 +855,7 @@ struct MomentDetailView: View {
             ))
         }
 
-        status = "O Claude está escolhendo entre \(entries.count) fotos…"
+        status = String(localized: "O Claude está escolhendo entre \(entries.count) fotos…")
         do {
             let context = ClaudeMomentCurator.Context(
                 place: place, dateText: moment.dateText, isTrip: moment.isTrip,
@@ -868,12 +868,12 @@ struct MomentDetailView: View {
             indexer.store.saveCuration(result, forMoment: moment.id)
             apply(result)
             if !focus.isEmpty {
-                status = "O Claude escolheu \(result.picks.count) fotos com \(focusNames.joined(separator: ", "))"
+                status = String(localized: "O Claude escolheu \(result.picks.count) fotos com \(focusNames.joined(separator: ", "))")
             }
             showOnlySuggestion = true
         } catch {
             status = nil
-            failure = PresentedError(error, title: "A curadoria do Claude falhou")
+            failure = PresentedError(error, title: String(localized: "A curadoria do Claude falhou"))
         }
     }
 }
@@ -993,6 +993,7 @@ private struct MomentScenesView: View {
     private func header(_ scene: MomentCurator.Scene) -> String {
         let time = scene.start.formatted(date: .omitted, time: .shortened)
         let count = scene.assetIDs.count
-        return "Cena \(scene.id + 1) · \(time) · \(count == 1 ? "1 foto" : "\(count) fotos")"
+        let photos = count == 1 ? String(localized: "1 foto") : String(localized: "\(count) fotos")
+        return String(localized: "Cena \(scene.id + 1) · \(time) · \(photos)")
     }
 }

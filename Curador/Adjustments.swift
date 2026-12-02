@@ -34,17 +34,17 @@ struct Adjustments: Codable, Equatable {
     }
 
     static let parameters: [Parameter] = [
-        Parameter(id: "exposure", label: "Exposição", keyPath: \.exposure, range: -1...1),
-        Parameter(id: "contrast", label: "Contraste", keyPath: \.contrast, range: -1...1),
-        Parameter(id: "highlights", label: "Realces", keyPath: \.highlights, range: -1...0),
-        Parameter(id: "shadows", label: "Sombras", keyPath: \.shadows, range: -1...1),
-        Parameter(id: "fill", label: "Clarear escuros", keyPath: \.fill, range: 0...1),
-        Parameter(id: "saturation", label: "Saturação", keyPath: \.saturation, range: -1...1),
-        Parameter(id: "vibrance", label: "Vibração", keyPath: \.vibrance, range: -1...1),
-        Parameter(id: "temperature", label: "Temperatura", keyPath: \.temperature, range: -1...1),
-        Parameter(id: "tint", label: "Matiz", keyPath: \.tint, range: -1...1),
-        Parameter(id: "sharpness", label: "Nitidez", keyPath: \.sharpness, range: 0...1),
-        Parameter(id: "vignette", label: "Vinheta", keyPath: \.vignette, range: 0...1),
+        Parameter(id: "exposure", label: String(localized: "Exposição"), keyPath: \.exposure, range: -1...1),
+        Parameter(id: "contrast", label: String(localized: "Contraste"), keyPath: \.contrast, range: -1...1),
+        Parameter(id: "highlights", label: String(localized: "Realces"), keyPath: \.highlights, range: -1...0),
+        Parameter(id: "shadows", label: String(localized: "Sombras"), keyPath: \.shadows, range: -1...1),
+        Parameter(id: "fill", label: String(localized: "Clarear escuros"), keyPath: \.fill, range: 0...1),
+        Parameter(id: "saturation", label: String(localized: "Saturação"), keyPath: \.saturation, range: -1...1),
+        Parameter(id: "vibrance", label: String(localized: "Vibração"), keyPath: \.vibrance, range: -1...1),
+        Parameter(id: "temperature", label: String(localized: "Temperatura"), keyPath: \.temperature, range: -1...1),
+        Parameter(id: "tint", label: String(localized: "Matiz"), keyPath: \.tint, range: -1...1),
+        Parameter(id: "sharpness", label: String(localized: "Nitidez"), keyPath: \.sharpness, range: 0...1),
+        Parameter(id: "vignette", label: String(localized: "Vinheta"), keyPath: \.vignette, range: 0...1),
     ]
 
     /// Garante que cada valor está na faixa do seu controle.
@@ -145,17 +145,17 @@ struct PhotoStyle: Identifiable, Equatable {
     let adjustments: Adjustments
 
     static let all: [PhotoStyle] = [
-        PhotoStyle(id: "natural", name: "Natural", summary: "Correção leve, cores fiéis",
+        PhotoStyle(id: "natural", name: String(localized: "Natural"), summary: String(localized: "Correção leve, cores fiéis"),
                    adjustments: Adjustments(contrast: 0.10, highlights: -0.10, shadows: 0.10, vibrance: 0.15, sharpness: 0.2)),
-        PhotoStyle(id: "quente", name: "Quente", summary: "Tons dourados, bom para pele e fim de tarde",
+        PhotoStyle(id: "quente", name: String(localized: "Quente"), summary: String(localized: "Tons dourados, bom para pele e fim de tarde"),
                    adjustments: Adjustments(contrast: 0.08, highlights: -0.15, shadows: 0.10, vibrance: 0.20, temperature: 0.25)),
-        PhotoStyle(id: "frio", name: "Frio", summary: "Tons azulados e limpos",
+        PhotoStyle(id: "frio", name: String(localized: "Frio"), summary: String(localized: "Tons azulados e limpos"),
                    adjustments: Adjustments(contrast: 0.10, vibrance: 0.10, temperature: -0.20)),
-        PhotoStyle(id: "contrastado", name: "Contrastado", summary: "Cores fortes e pretos profundos",
+        PhotoStyle(id: "contrastado", name: String(localized: "Contrastado"), summary: String(localized: "Cores fortes e pretos profundos"),
                    adjustments: Adjustments(contrast: 0.30, shadows: -0.05, vibrance: 0.30, sharpness: 0.3, vignette: 0.15)),
-        PhotoStyle(id: "suave", name: "Suave", summary: "Claro e delicado, sombras abertas",
+        PhotoStyle(id: "suave", name: String(localized: "Suave"), summary: String(localized: "Claro e delicado, sombras abertas"),
                    adjustments: Adjustments(exposure: 0.08, contrast: -0.15, highlights: -0.30, shadows: 0.30, saturation: -0.08, temperature: 0.05)),
-        PhotoStyle(id: "pb", name: "Preto e branco", summary: "Sem cor, contraste marcado",
+        PhotoStyle(id: "pb", name: String(localized: "Preto e branco"), summary: String(localized: "Sem cor, contraste marcado"),
                    adjustments: Adjustments(contrast: 0.25, saturation: -1, sharpness: 0.2, vignette: 0.10)),
     ]
 

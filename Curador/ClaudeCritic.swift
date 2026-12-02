@@ -79,6 +79,22 @@ struct PhotoCritique: Codable, Equatable {
     var adjustments: SuggestedAdjustments?
 }
 
+/// O idioma em que o app está sendo exibido, para o Claude responder no mesmo.
+enum AppLanguage {
+    static var isPortuguese: Bool {
+        Bundle.main.preferredLocalizations.first?.hasPrefix("pt") ?? true
+    }
+
+    /// Frase para os prompts (que são sempre escritos em português).
+    static var claudeInstruction: String {
+        isPortuguese
+            ? "Escreva em português do Brasil."
+            : "Escreva todos os textos da resposta em inglês (English), embora estas instruções estejam em português."
+    }
+
+    static var claudeName: String { isPortuguese ? "português do Brasil" : "inglês (English)" }
+}
+
 enum ClaudeError: LocalizedError {
     case missingKey
     case imageUnavailable
@@ -88,18 +104,19 @@ enum ClaudeError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .missingKey: "Adicione sua chave da API da Anthropic nos Ajustes do Curador."
-        case .imageUnavailable: "Não foi possível preparar a foto para envio."
+        case .missingKey: String(localized: "Adicione sua chave da API da Anthropic nos Ajustes do Curador.")
+        case .imageUnavailable: String(localized: "Não foi possível preparar a foto para envio.")
         case .refused(let category):
-            "O Claude recusou este pedido" + (category.map { " (categoria: \($0))" } ?? "") + ". Tente de novo."
+            category.map { String(localized: "O Claude recusou este pedido (categoria: \($0)). Tente de novo.") }
+                ?? String(localized: "O Claude recusou este pedido. Tente de novo.")
         case .http(let status, let message):
             switch status {
-            case 401: "A chave da API não foi aceita. Confira a chave nos Ajustes."
-            case 429: "Limite de uso da API atingido. Tente de novo em instantes."
-            case 500...: "O serviço da Anthropic está indisponível no momento. Tente de novo em instantes."
-            default: "Erro da API (\(status)): \(message)"
+            case 401: String(localized: "A chave da API não foi aceita. Confira a chave nos Ajustes.")
+            case 429: String(localized: "Limite de uso da API atingido. Tente de novo em instantes.")
+            case 500...: String(localized: "O serviço da Anthropic está indisponível no momento. Tente de novo em instantes.")
+            default: String(localized: "Erro da API (\(status)): \(message)")
             }
-        case .badResponse: "A resposta do Claude veio em um formato inesperado. Tente de novo."
+        case .badResponse: String(localized: "A resposta do Claude veio em um formato inesperado. Tente de novo.")
         }
     }
 }
@@ -213,7 +230,7 @@ enum ClaudeCritic {
     Você é um crítico de fotografia avaliando fotos pessoais e de família para ajudar a escolher as melhores \
     para um álbum. Seja honesto e calibrado: 5 é uma foto comum, 7 é boa, 9 ou mais é excepcional. \
     Avalie composição e enquadramento, luz e cor, e o momento (expressões, emoção, espontaneidade). \
-    Não identifique pessoas. Escreva em português do Brasil, de forma direta e curta.
+    Não identifique pessoas. Escreva de forma direta e curta. \(AppLanguage.claudeInstruction)
 
     Para o corte: use coordenadas normalizadas de 0 a 1 com origem no canto superior esquerdo da imagem. \
     Só recomende corte se ele melhorar claramente o enquadramento sem cortar pessoas; caso contrário, \
@@ -226,7 +243,7 @@ enum ClaudeCritic {
     Você é um editor de fotografia revisando uma edição. A primeira imagem é a foto original; a segunda é o \
     resultado com os ajustes atuais, informados em texto. Avalie o resultado: está natural? a pele está boa? \
     há áreas estouradas ou sombras fechadas? Devolva os valores finais corrigidos (valores completos, não a diferença). \
-    Se o resultado já está bom, devolva os mesmos valores. Escreva em português do Brasil.
+    Se o resultado já está bom, devolva os mesmos valores. \(AppLanguage.claudeInstruction)
 
     \(SuggestedAdjustments.guidance)
     """

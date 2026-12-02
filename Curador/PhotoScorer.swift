@@ -26,6 +26,16 @@ struct ScoredFace {
 
 /// Nota local, sem rede. Os pesos são um ponto de partida e ainda não foram calibrados.
 enum PhotoScorer {
+    /// As observações são gravadas em português junto com a nota; aqui são traduzidas para exibição.
+    static func localizedNote(_ note: String) -> String {
+        let prefix = "Horizonte inclinado (", suffix = "°)"
+        if note.hasPrefix(prefix), note.hasSuffix(suffix) {
+            let degrees = String(note.dropFirst(prefix.count).dropLast(suffix.count))
+            return String(localized: "Horizonte inclinado (\(degrees)°)")
+        }
+        return Bundle.main.localizedString(forKey: note, value: note, table: nil)
+    }
+
     static func score(
         pixels: RGBAImage,
         faces: [ScoredFace],

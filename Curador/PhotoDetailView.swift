@@ -150,13 +150,13 @@ struct PhotoDetailView: View {
                 if let coordinates = metadata.coordinatesText {
                     MetadataRow(icon: "mappin.and.ellipse", text: placeName ?? coordinates, detail: placeName == nil ? nil : coordinates)
                 } else {
-                    MetadataRow(icon: "mappin.slash", text: "Sem localização")
+                    MetadataRow(icon: "mappin.slash", text: String(localized: "Sem localização"))
                 }
                 if hasRAW {
-                    MetadataRow(icon: "camera.filters", text: "Versão RAW disponível")
+                    MetadataRow(icon: "camera.filters", text: String(localized: "Versão RAW disponível"))
                 }
                 if metadata.isFavorite {
-                    MetadataRow(icon: "heart.fill", text: "Favorita no Fotos")
+                    MetadataRow(icon: "heart.fill", text: String(localized: "Favorita no Fotos"))
                 }
             }
         }
@@ -174,11 +174,11 @@ struct PhotoDetailView: View {
                     .foregroundStyle(ScoreStyle.color(score.overall))
             }
             VStack(spacing: 10) {
-                ScoreBar(label: "Estética", value: score.aesthetics)
-                ScoreBar(label: "Enquadramento", value: score.framing)
-                ScoreBar(label: "Nitidez", value: score.sharpness)
+                ScoreBar(label: String(localized: "Estética"), value: score.aesthetics)
+                ScoreBar(label: String(localized: "Enquadramento"), value: score.framing)
+                ScoreBar(label: String(localized: "Nitidez"), value: score.sharpness)
                 if let face = score.face {
-                    ScoreBar(label: "Rostos", value: face)
+                    ScoreBar(label: String(localized: "Rostos"), value: face)
                 }
             }
             if !score.notes.isEmpty {
@@ -187,7 +187,7 @@ struct PhotoDetailView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     ForEach(score.notes, id: \.self) { note in
-                        Label(note, systemImage: "exclamationmark.circle")
+                        Label(PhotoScorer.localizedNote(note), systemImage: "exclamationmark.circle")
                             .font(.callout)
                     }
                 }
@@ -384,20 +384,20 @@ struct PhotoDetailView: View {
             (enhancer.jpeg(plain, maxDimension: 1024), enhancer.jpeg(adjusted, maxDimension: 1024))
         }.value
         guard let before = images.0, let after = images.1 else {
-            failure = PresentedError(ClaudeError.imageUnavailable, title: "Não foi possível refinar os ajustes")
+            failure = PresentedError(ClaudeError.imageUnavailable, title: String(localized: "Não foi possível refinar os ajustes"))
             return
         }
         do {
             let refined = try await ClaudeCritic.refine(original: before, adjusted: after, current: options.adjustments)
             apply(refined.adjustments, note: refined.reason)
         } catch {
-            failure = PresentedError(error, title: "Não foi possível refinar os ajustes")
+            failure = PresentedError(error, title: String(localized: "Não foi possível refinar os ajustes"))
         }
     }
 
     private func cropLabel(_ enhancer: PhotoEnhancer) -> String {
-        if options.customCrop != nil { return "Corte do Claude" }
-        return enhancer.cropRect == nil ? "Corte (enquadramento já está bom)" : "Corte sugerido"
+        if options.customCrop != nil { return String(localized: "Corte do Claude") }
+        return enhancer.cropRect == nil ? String(localized: "Corte (enquadramento já está bom)") : String(localized: "Corte sugerido")
     }
 
     @ViewBuilder
@@ -408,16 +408,16 @@ struct PhotoDetailView: View {
 
             if let critique {
                 VStack(spacing: 10) {
-                    ScoreBar(label: "Geral", value: Float(critique.overall))
-                    ScoreBar(label: "Composição", value: Float(critique.composition))
-                    ScoreBar(label: "Luz e cor", value: Float(critique.lighting))
-                    ScoreBar(label: "Momento", value: Float(critique.moment))
+                    ScoreBar(label: String(localized: "Geral"), value: Float(critique.overall))
+                    ScoreBar(label: String(localized: "Composição"), value: Float(critique.composition))
+                    ScoreBar(label: String(localized: "Luz e cor"), value: Float(critique.lighting))
+                    ScoreBar(label: String(localized: "Momento"), value: Float(critique.moment))
                 }
                 Text(critique.summary)
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
-                critiqueList("Pontos fortes", items: critique.strengths, icon: "hand.thumbsup")
-                critiqueList("Para melhorar", items: critique.improvements, icon: "wand.and.stars")
+                critiqueList(String(localized: "Pontos fortes"), items: critique.strengths, icon: "hand.thumbsup")
+                critiqueList(String(localized: "Para melhorar"), items: critique.improvements, icon: "wand.and.stars")
 
                 if let rect = critique.crop.rect {
                     Toggle("Usar o corte do Claude", isOn: Binding(
@@ -447,7 +447,7 @@ struct PhotoDetailView: View {
                             .frame(maxWidth: .infinity)
                     }
                     .disabled(enhancer == nil || suggested.adjustments.isNeutral)
-                    Text(suggested.adjustments.isNeutral ? "O Claude não sugeriu ajustes de luz e cor." : suggested.reason)
+                    Text(suggested.adjustments.isNeutral ? String(localized: "O Claude não sugeriu ajustes de luz e cor.") : suggested.reason)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -515,13 +515,13 @@ struct PhotoDetailView: View {
             indexer.touch()
             critique = result
         } catch {
-            failure = PresentedError(error, title: "A crítica do Claude falhou")
+            failure = PresentedError(error, title: String(localized: "A crítica do Claude falhou"))
         }
     }
 
     private func levelLabel(_ enhancer: PhotoEnhancer) -> String {
-        guard let tilt = enhancer.tiltDegrees else { return "Nivelar (já está reta)" }
-        return "Nivelar (\(abs(tilt).formatted(.number.precision(.fractionLength(1))))° detectado)"
+        guard let tilt = enhancer.tiltDegrees else { return String(localized: "Nivelar (já está reta)") }
+        return String(localized: "Nivelar (\(abs(tilt).formatted(.number.precision(.fractionLength(1))))° detectado)")
     }
 
     private func load() async {
@@ -586,7 +586,7 @@ struct PhotoDetailView: View {
         defer { isWorking = false }
         do {
             try await enhancer.save(options)
-            status = "Salvo no Fotos. O original continua guardado."
+            status = String(localized: "Salvo no Fotos. O original continua guardado.")
             hasEdits = true
             // A foto agora é a versão editada; recarrega para não aplicar tudo de novo por cima.
             self.enhancer = nil
@@ -597,7 +597,7 @@ struct PhotoDetailView: View {
                 self.enhancer = reloaded
             }
         } catch {
-failure = PresentedError(error, title: "Não foi possível salvar no Fotos")
+failure = PresentedError(error, title: String(localized: "Não foi possível salvar no Fotos"))
         }
     }
 
@@ -606,13 +606,13 @@ failure = PresentedError(error, title: "Não foi possível salvar no Fotos")
         defer { isWorking = false }
         do {
             try await PhotoEnhancer.revert(asset)
-            status = "Foto revertida ao original."
+            status = String(localized: "Foto revertida ao original.")
             hasEdits = false
             enhancer = nil
             enhanced = nil
             await load()
         } catch {
-failure = PresentedError(error, title: "Não foi possível desfazer a edição")
+failure = PresentedError(error, title: String(localized: "Não foi possível desfazer a edição"))
         }
     }
 }

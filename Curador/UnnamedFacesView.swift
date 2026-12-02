@@ -49,7 +49,7 @@ struct UnnamedFacesView: View {
                 ContentUnavailableView(
                     "Nenhum rosto para nomear",
                     systemImage: "person.crop.circle.badge.questionmark",
-                    description: Text("Use “Analisar rostos” na barra lateral para encontrar as pessoas nas suas fotos.")
+                    description: Text("Use “Analisar fotos” na barra lateral para encontrar as pessoas nas suas fotos.")
                 )
             }
         }

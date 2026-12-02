@@ -21,7 +21,7 @@ enum EnhancementError: LocalizedError {
     case unavailable
 
     var errorDescription: String? {
-        "Não foi possível carregar a foto original para edição."
+        String(localized: "Não foi possível carregar a foto original para edição.")
     }
 }
 

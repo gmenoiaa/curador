@@ -1,0 +1,23 @@
+{
+  "sourceLanguage": "pt-BR",
+  "strings": {
+    "NSPhotoLibraryUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Curador lê suas fotos para filtrar, avaliar e melhorar as imagens, e cria álbuns com as fotos que você selecionar."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Curador reads your photos to filter, score and enhance images, and creates albums with the photos you select."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

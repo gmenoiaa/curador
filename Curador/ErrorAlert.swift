@@ -7,7 +7,7 @@ struct PresentedError: Equatable {
     /// O erro se resolve nos Ajustes (chave da API ausente ou recusada).
     let offersSettings: Bool
 
-    init(_ error: Error, title: String = "Não foi possível concluir") {
+    init(_ error: Error, title: String = String(localized: "Não foi possível concluir")) {
         self.title = title
         message = error.localizedDescription
         switch error as? ClaudeError {

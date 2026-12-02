@@ -58,7 +58,7 @@ struct SettingsView: View {
                             Button("Remover", role: .destructive) {
                                 APIKeyStore.delete()
                                 hasKey = false
-                                status = "Chave removida."
+                                status = String(localized: "Chave removida.")
                             }
                         }
                     }
@@ -69,9 +69,9 @@ struct SettingsView: View {
                         if APIKeyStore.save(key) {
                             hasKey = true
                             draft = ""
-                            status = "Chave salva no Keychain deste Mac."
+                            status = String(localized: "Chave salva no Keychain deste Mac.")
                         } else {
-                            status = "Não foi possível salvar a chave."
+                            status = String(localized: "Não foi possível salvar a chave.")
                         }
                     }
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -104,7 +104,7 @@ struct SettingsView: View {
         }
         .onAppear {
             let counts = indexer.store.photosPeopleCounts()
-            if counts.people > 0 { importStatus = "\(counts.people) pessoas, \(counts.faces) rostos" }
+            if counts.people > 0 { importStatus = String(localized: "\(counts.people) pessoas, \(counts.faces) rostos") }
         }
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
@@ -121,9 +121,9 @@ extension SettingsView {
             let counts = try await Task.detached(priority: .userInitiated) {
                 try PhotosPeopleImporter.importPeople(into: store)
             }.value
-            importStatus = "\(counts.people) pessoas, \(counts.faces) rostos"
+            importStatus = String(localized: "\(counts.people) pessoas, \(counts.faces) rostos")
         } catch {
-            failure = PresentedError(error, title: "Não foi possível usar as pessoas do Fotos")
+            failure = PresentedError(error, title: String(localized: "Não foi possível usar as pessoas do Fotos"))
             if indexer.store.photosPeopleCounts().people == 0 { peopleSource = PeopleSource.curador.rawValue }
         }
         indexer.touch()

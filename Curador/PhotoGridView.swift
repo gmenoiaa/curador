@@ -121,7 +121,7 @@ struct PhotoGridView: View {
     }
 
     private func subtitle(total: Int) -> String {
-        isSelecting ? "\(selection.count) de \(total) selecionadas" : "\(total) fotos"
+        isSelecting ? String(localized: "\(selection.count) de \(total) selecionadas") : String(localized: "\(total) fotos")
     }
 
     private func toggle(_ id: String) {
@@ -139,13 +139,13 @@ struct PhotoGridView: View {
             do {
                 try await library.createAlbum(named: name, with: chosen)
                 feedback = Feedback(
-                    title: "Álbum criado",
-                    message: "“\(name)” foi criado no Fotos com \(chosen.count) foto(s)."
+                    title: String(localized: "Álbum criado"),
+                    message: String(localized: "“\(name)” foi criado no Fotos com \(chosen.count) foto(s).")
                 )
                 selection.removeAll()
             } catch {
                 feedback = Feedback(
-                    title: "Não foi possível criar o álbum",
+                    title: String(localized: "Não foi possível criar o álbum"),
                     message: error.localizedDescription
                 )
             }
