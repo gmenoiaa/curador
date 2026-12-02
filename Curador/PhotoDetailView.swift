@@ -37,7 +37,7 @@ struct PhotoDetailView: View {
     @AppStorage("confirmBeforeSending") private var confirmBeforeSending = true
     @State private var critique: PhotoCritique?
     @State private var isCritiquing = false
-    @State private var critiqueError: String?
+    @State private var failure: PresentedError?
     @State private var isConfirmingSend = false
     @State private var hasAPIKey = false
     @State private var showSliders = false
@@ -116,6 +116,7 @@ struct PhotoDetailView: View {
         } message: {
             Text("Duas cópias reduzidas desta foto (original e resultado) serão enviadas à API da Anthropic para o Claude corrigir os ajustes. O uso é cobrado na sua conta da Anthropic.")
         }
+        .errorAlert($failure)
         .task(id: options) { await refreshPreview() }
     }
 
@@ -313,14 +314,14 @@ struct PhotoDetailView: View {
             (enhancer.jpeg(plain, maxDimension: 1024), enhancer.jpeg(adjusted, maxDimension: 1024))
         }.value
         guard let before = images.0, let after = images.1 else {
-            adjustmentNote = ClaudeError.imageUnavailable.localizedDescription
+            failure = PresentedError(ClaudeError.imageUnavailable, title: "Não foi possível refinar os ajustes")
             return
         }
         do {
             let refined = try await ClaudeCritic.refine(original: before, adjusted: after, current: options.adjustments)
             apply(refined.adjustments, note: refined.reason)
         } catch {
-            adjustmentNote = error.localizedDescription
+            failure = PresentedError(error, title: "Não foi possível refinar os ajustes")
         }
     }
 
@@ -408,12 +409,6 @@ struct PhotoDetailView: View {
                 }
             }
 
-            if let critiqueError {
-                Label(critiqueError, systemImage: "exclamationmark.triangle")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }
         .confirmationDialog("Enviar esta foto para a Anthropic?", isPresented: $isConfirmingSend) {
             Button("Enviar") {
@@ -443,7 +438,6 @@ struct PhotoDetailView: View {
 
     private func requestCritique() async {
         isCritiquing = true
-        critiqueError = nil
         defer { isCritiquing = false }
         do {
             let result = try await ClaudeCritic.critique(asset)
@@ -451,7 +445,7 @@ struct PhotoDetailView: View {
             indexer.touch()
             critique = result
         } catch {
-            critiqueError = error.localizedDescription
+            failure = PresentedError(error, title: "A crítica do Claude falhou")
         }
     }
 
@@ -508,7 +502,7 @@ struct PhotoDetailView: View {
                 self.enhancer = reloaded
             }
         } catch {
-            status = "Não foi possível salvar: \(error.localizedDescription)"
+failure = PresentedError(error, title: "Não foi possível salvar no Fotos")
         }
     }
 
@@ -523,7 +517,7 @@ struct PhotoDetailView: View {
             enhanced = nil
             await load()
         } catch {
-            status = "Não foi possível reverter: \(error.localizedDescription)"
+failure = PresentedError(error, title: "Não foi possível desfazer a edição")
         }
     }
 }

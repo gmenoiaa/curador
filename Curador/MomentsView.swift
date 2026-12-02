@@ -48,7 +48,7 @@ struct MomentsView: View {
     @State private var titles: [String: String] = [:]
     @State private var isConfirmingTitles = false
     @State private var titleProgress: String?
-    @State private var titleError: String?
+    @State private var titleError: PresentedError?
     @AppStorage("confirmBeforeSending") private var confirmBeforeSending = true
 
     /// Quantos momentos recebem título por vez na sugestão em lote.
@@ -130,11 +130,7 @@ struct MomentsView: View {
             } message: {
                 Text("Para cada um dos \(min(Self.titleBatch, untitled.count)) momentos mais recentes sem título, até \(MomentTitling.photosPerMoment) fotos reduzidas serão enviadas à API da Anthropic, com o lugar, a data e os nomes que você deu às pessoas. O uso é cobrado na sua conta da Anthropic.")
             }
-            .alert("Não foi possível sugerir os títulos", isPresented: Binding(get: { titleError != nil }, set: { if !$0 { titleError = nil } })) {
-                Button("OK") {}
-            } message: {
-                Text(titleError ?? "")
-            }
+            .errorAlert($titleError)
         }
         .task(id: "\(indexer.revision)|\(library.photos?.count ?? 0)") {
             guard let photos = library.photos else { return }
@@ -171,7 +167,7 @@ extension MomentsView {
                 indexer.store.saveMomentTitle(title, for: moment.id)
                 titles[moment.id] = title
             } catch {
-                titleError = error.localizedDescription
+                titleError = PresentedError(error, title: "Não foi possível sugerir os títulos")
                 return
             }
         }
@@ -368,6 +364,7 @@ struct MomentDetailView: View {
     @State private var isShowingReasons = false
     @State private var hasAPIKey = false
     @State private var isConfirmingTreatment = false
+    @State private var failure: PresentedError?
     @State private var occasion = ""
     @State private var title = ""
     @State private var isSuggestingTitle = false
@@ -412,7 +409,7 @@ struct MomentDetailView: View {
             )
             saveTitle()
         } catch {
-            status = error.localizedDescription
+            failure = PresentedError(error, title: "Não foi possível sugerir o título")
         }
     }
 
@@ -572,6 +569,7 @@ struct MomentDetailView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             hasAPIKey = APIKeyStore.read() != nil
         }
+        .errorAlert($failure)
         .task(id: showScenes) {
             if showScenes { await loadScenes() }
         }
@@ -726,7 +724,8 @@ struct MomentDetailView: View {
             apply(result)
             showOnlySuggestion = true
         } catch {
-            status = error.localizedDescription
+            status = nil
+            failure = PresentedError(error, title: "A curadoria do Claude falhou")
         }
     }
 }
