@@ -32,6 +32,14 @@ enum MomentCurator {
     /// Acima disso duas fotos contam como a mesma cena. Com 0,82 cenas diferentes do mesmo lugar se fundiam.
     private static let sameSceneSimilarity: Float = 0.88
 
+    /// Quando as pessoas ou a quantidade de rostos mudam, a exigência sobe: mesmo lugar e mesma pose
+    /// com alguém a mais é outra cena. Uma rajada em que um rosto deixou de ser detectado ainda passa.
+    private static let sameSceneSimilarityOtherCast: Float = 0.93
+
+    private static func sameCast(_ a: Candidate, _ b: Candidate) -> Bool {
+        a.faceCount == b.faceCount && a.people == b.people
+    }
+
     /// Uma cena: fotos seguidas e parecidas (rajadas, várias tentativas da mesma pose).
     struct Scene: Identifiable {
         let id: Int
@@ -51,12 +59,18 @@ enum MomentCurator {
         var groups: [[Int]] = []
         for (index, candidate) in ordered.enumerated() {
             var match: Int?
-            var bestSimilarity = sameSceneSimilarity
+            var bestSimilarity: Float = 0
             for group in groups.indices.reversed() {
                 guard let last = groups[group].last else { continue }
                 // As cenas estão em ordem de início; depois de um tempo sem fotos a cena está encerrada.
                 if candidate.date.timeIntervalSince(ordered[last].date) > sceneGap { continue }
-                let similarity = groups[group].suffix(3).map { dot(ordered[$0].print, candidate.print) }.max() ?? 0
+                // Só contam as fotos recentes da cena que passam na exigência para o elenco delas.
+                let similarity = groups[group].suffix(3).compactMap { member -> Float? in
+                    let other = ordered[member]
+                    let value = dot(other.print, candidate.print)
+                    let needed = sameCast(other, candidate) ? sameSceneSimilarity : sameSceneSimilarityOtherCast
+                    return value >= needed ? value : nil
+                }.max() ?? -1
                 if similarity >= bestSimilarity {
                     bestSimilarity = similarity
                     match = group
