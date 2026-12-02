@@ -6,6 +6,8 @@ struct PhotoGridView: View {
 
     let source: PhotoSource
     let scores: [String: Float]
+    /// Nota do Claude das fotos que já têm crítica.
+    var critiqueScores: [String: Float] = [:]
     var title = "Curador"
     /// Nome que já vem preenchido ao criar um álbum.
     var suggestedAlbumName = ""
@@ -34,6 +36,7 @@ struct PhotoGridView: View {
                             asset: asset,
                             isSelected: selection.contains(id),
                             score: scores[id],
+                            critiqueScore: critiqueScores[id],
                             onShowDetail: { detail = DetailItem(asset: asset) }
                         )
                         .onTapGesture { toggle(id) }

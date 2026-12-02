@@ -175,6 +175,7 @@ struct MomentDetailView: View {
     @State private var isShowingReasons = false
     @State private var hasAPIKey = false
     @State private var isConfirmingTreatment = false
+    @State private var occasion = ""
 
     /// Quantas candidatas, no máximo, vão para o Claude.
     private static let shortlistLimit = 30
@@ -205,6 +206,7 @@ struct MomentDetailView: View {
             adjustmentsFor: { curation?.treatment(for: $0) }
         )
         .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 6) {
             HStack(spacing: 12) {
                 Button(suggestion == nil ? "Sugerir seleção" : "Sugerir de novo") {
                     Task { await curateLocally() }
@@ -247,6 +249,11 @@ struct MomentDetailView: View {
                     .truncationMode(.tail)
                 Spacer(minLength: 0)
             }
+            TextField("Ocasião (opcional): ex. aniversário de 10 anos da Ana", text: $occasion)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit { indexer.store.saveMomentNote(occasion.trimmingCharacters(in: .whitespaces), for: moment.id) }
+                .help("Uma linha sobre o que foi este momento. O Claude usa como contexto na curadoria.")
+            }
             .disabled(isWorking)
             .controlSize(.small)
             .padding(.horizontal, 12)
@@ -271,6 +278,7 @@ struct MomentDetailView: View {
         }
         .task(id: moment.id) {
             hasAPIKey = APIKeyStore.read() != nil
+            occasion = indexer.store.momentNote(for: moment.id)
             if let saved = indexer.store.curation(forMoment: moment.id) {
                 apply(saved)
             }
@@ -369,6 +377,8 @@ struct MomentDetailView: View {
         isWorking = true
         defer { isWorking = false }
 
+        indexer.store.saveMomentNote(occasion.trimmingCharacters(in: .whitespaces), for: moment.id)
+
         // A seleção local, mais larga, serve de pré-filtro: tira repetições e fotos fracas antes do envio.
         let candidates = await candidates()
         let target = MomentCurator.targetSize(for: moment.assetIDs.count)
@@ -395,6 +405,7 @@ struct MomentDetailView: View {
         do {
             let context = ClaudeMomentCurator.Context(
                 place: place, dateText: moment.dateText, isTrip: moment.isTrip,
+                occasion: occasion.trimmingCharacters(in: .whitespaces),
                 totalPhotos: moment.assetIDs.count,
                 minimum: min(entries.count, max(4, target - 3)), maximum: min(entries.count, target + 3)
             )

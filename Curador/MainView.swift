@@ -45,6 +45,7 @@ struct MainView: View {
     @State private var minimumScore = 0
     @State private var people: [Person] = []
     @State private var scores: [String: Float] = [:]
+    @State private var critiqueScores: [String: Float] = [:]
     @State private var source = PhotoSource()
     @State private var renaming: Person?
     @State private var newName = ""
@@ -99,13 +100,20 @@ struct MainView: View {
             } else if selection.contains(.moments) {
                 MomentsView(scores: scores, people: people)
             } else {
-                PhotoGridView(source: source, scores: scores)
+                PhotoGridView(source: source, scores: scores, critiqueScores: critiqueScores)
                     .safeAreaInset(edge: .top, spacing: 0) { filterBar }
             }
+        }
+        // Fotos novas (poucas) são analisadas sozinhas; um volume grande espera o botão.
+        .task(id: library.photos?.count ?? 0) {
+            guard let photos = library.photos, !indexer.isRunning else { return }
+            let pending = photos.count - indexer.processed
+            if pending > 0, pending <= 2000 { indexer.start(photos: photos) }
         }
         .task(id: filterKey) {
             people = indexer.store.people()
             scores = indexer.store.allScores()
+            critiqueScores = indexer.store.critiqueScores()
             source = makeSource()
         }
         .alert("Renomear pessoa", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {

@@ -7,6 +7,8 @@ struct ThumbnailView: View {
     let asset: PHAsset
     let isSelected: Bool
     var score: Float?
+    /// Nota do Claude, quando a foto já foi criticada.
+    var critiqueScore: Float?
     var onShowDetail: () -> Void = {}
 
     @State private var image: NSImage?
@@ -55,6 +57,20 @@ struct ThumbnailView: View {
                     .padding(5)
                     .help("Ver detalhes da nota")
                     .accessibilityLabel("Nota \(ScoreStyle.text(score)), ver detalhes")
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if let critiqueScore {
+                    Label(ScoreStyle.text(critiqueScore), systemImage: "sparkles")
+                        .font(.caption.weight(.semibold))
+                        .monospacedDigit()
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(.black.opacity(0.65), in: Capsule())
+                        .foregroundStyle(.white)
+                        .padding(5)
+                        .help("Nota do Claude")
+                        .accessibilityLabel("Nota do Claude \(ScoreStyle.text(critiqueScore))")
                 }
             }
             .contentShape(Rectangle())

@@ -118,8 +118,11 @@ enum APIKeyStore {
         request[kSecReturnData as String] = true
         request[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
-        guard SecItemCopyMatching(request as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data else { return nil }
+        let status = SecItemCopyMatching(request as CFDictionary, &result)
+        guard status == errSecSuccess, let data = result as? Data else {
+            if status != errSecItemNotFound { Diagnostics.log("leitura da chave no Keychain falhou: status \(status)") }
+            return nil
+        }
         return String(data: data, encoding: .utf8)
     }
 
@@ -128,7 +131,9 @@ enum APIKeyStore {
         SecItemDelete(query as CFDictionary)
         var item = query
         item[kSecValueData as String] = Data(key.utf8)
-        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
+        let status = SecItemAdd(item as CFDictionary, nil)
+        if status != errSecSuccess { Diagnostics.log("gravação da chave no Keychain falhou: status \(status)") }
+        return status == errSecSuccess
     }
 
     static func delete() {

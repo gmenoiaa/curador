@@ -68,6 +68,7 @@ final class FaceStore: @unchecked Sendable {
         CREATE TABLE IF NOT EXISTS places (key TEXT PRIMARY KEY, name TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS prints (asset_id TEXT PRIMARY KEY, vector BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS curations (moment_id TEXT PRIMARY KEY, json BLOB NOT NULL, created REAL);
+        CREATE TABLE IF NOT EXISTS moment_notes (moment_id TEXT PRIMARY KEY, note TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS critiques (asset_id TEXT PRIMARY KEY, json BLOB NOT NULL, model TEXT, created REAL);
         """)
         // Versões antigas da tabela de notas não guardavam as medidas brutas.
@@ -294,6 +295,31 @@ final class FaceStore: @unchecked Sendable {
     }
 
     // MARK: - Críticas do Claude
+
+    /// Nota geral que o Claude deu a cada foto já criticada.
+    func critiqueScores() -> [String: Float] {
+        var scores: [String: Float] = [:]
+        _ = query("SELECT asset_id, json FROM critiques") { statement in
+            let bytes = Int(sqlite3_column_bytes(statement, 1))
+            guard bytes > 0, let pointer = sqlite3_column_blob(statement, 1),
+                  let critique = try? JSONDecoder().decode(PhotoCritique.self, from: Data(bytes: pointer, count: bytes)) else { return }
+            scores[Self.text(statement, 0)] = Float(critique.overall)
+        }
+        return scores
+    }
+
+    /// O que o dono escreveu sobre a ocasião de um momento.
+    func momentNote(for id: String) -> String {
+        query("SELECT note FROM moment_notes WHERE moment_id = ?", [id]) { Self.text($0, 0) }.first ?? ""
+    }
+
+    func saveMomentNote(_ note: String, for id: String) {
+        if note.isEmpty {
+            run("DELETE FROM moment_notes WHERE moment_id = ?", [id])
+        } else {
+            run("INSERT OR REPLACE INTO moment_notes (moment_id, note) VALUES (?, ?)", [id, note])
+        }
+    }
 
     func saveCuration(_ curation: MomentCuration, forMoment id: String) {
         guard let data = try? JSONEncoder().encode(curation) else { return }

@@ -45,6 +45,8 @@ enum ClaudeMomentCurator {
         let place: String?
         let dateText: String
         let isTrip: Bool
+        /// O que o dono escreveu sobre a ocasião, se escreveu.
+        var occasion = ""
         let totalPhotos: Int
         let minimum: Int
         let maximum: Int
@@ -125,6 +127,7 @@ enum ClaudeMomentCurator {
 
         var intro = "Momento: \(context.place.map { "\($0), " } ?? "")\(context.dateText)."
         if context.isTrip { intro += " É uma viagem de vários dias." }
+        if !context.occasion.isEmpty { intro += " Ocasião, nas palavras do dono: “\(context.occasion)”." }
         intro += " O momento tem \(context.totalPhotos) fotos no total; abaixo estão \(entries.count) candidatas."
         intro += " Escolha entre \(context.minimum) e \(context.maximum) fotos."
 

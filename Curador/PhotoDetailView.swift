@@ -448,6 +448,7 @@ struct PhotoDetailView: View {
         do {
             let result = try await ClaudeCritic.critique(asset)
             indexer.store.saveCritique(result, for: asset.localIdentifier, model: ClaudeCritic.model)
+            indexer.touch()
             critique = result
         } catch {
             critiqueError = error.localizedDescription
