@@ -190,9 +190,11 @@ enum FaceAnalyzer {
 
     /// Analisa uma foto: nota e, se pedido, os rostos para o índice de pessoas.
     /// Retorna `nil` quando a imagem não está disponível localmente.
-    static func analyze(_ asset: PHAsset, embedder: SFaceEmbedder, needFaces: Bool) -> PhotoAnalysis? {
+    static func analyze(
+        _ asset: PHAsset, embedder: SFaceEmbedder, needFaces: Bool, allowNetwork: Bool = false
+    ) -> PhotoAnalysis? {
         autoreleasepool {
-            guard let image = loadImage(asset), let pixels = RGBAImage(image) else { return nil }
+            guard let image = loadImage(asset, allowNetwork: allowNetwork), let pixels = RGBAImage(image) else { return nil }
             let size = CGSize(width: image.width, height: image.height)
             let handler = VNImageRequestHandler(cgImage: image)
 
@@ -257,12 +259,13 @@ enum FaceAnalyzer {
         hypot(a.midX - b.midX, a.midY - b.midY)
     }
 
-    private static func loadImage(_ asset: PHAsset) -> CGImage? {
+    private static func loadImage(_ asset: PHAsset, allowNetwork: Bool) -> CGImage? {
         let options = PHImageRequestOptions()
         options.isSynchronous = true
         options.deliveryMode = .highQualityFormat
         options.resizeMode = .fast
-        options.isNetworkAccessAllowed = false
+        // Fotos que só estão no iCloud precisam ser baixadas para ter nota.
+        options.isNetworkAccessAllowed = allowNetwork
 
         var result: CGImage?
         PHImageManager.default().requestImage(

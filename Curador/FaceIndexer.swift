@@ -75,7 +75,10 @@ final class FaceIndexer {
     let store: FaceStore
 
     private(set) var isRunning = false
+    /// Fotos com nota.
     private(set) var processed = 0
+    /// Fotos tentadas que não puderam ser lidas (em geral, só no iCloud).
+    private(set) var failed = 0
     private(set) var faceCount = 0
     private(set) var total = 0
     /// Muda sempre que pessoas ou grupos mudam; as telas observam para recarregar.
@@ -97,6 +100,7 @@ final class FaceIndexer {
     func refreshCounts() {
         let counts = store.counts()
         processed = counts.assets
+        failed = counts.failed
         faceCount = counts.faces
     }
 
@@ -113,17 +117,24 @@ final class FaceIndexer {
         touch()
     }
 
-    func start(photos: PHFetchResult<PHAsset>) {
+    /// Se a análise pode baixar do iCloud as fotos que não estão no Mac (Ajustes; ligado por padrão).
+    static var downloadsFromCloud: Bool {
+        UserDefaults.standard.object(forKey: "downloadForAnalysis") as? Bool ?? true
+    }
+
+    /// `retryFailed` inclui as fotos que já foram tentadas e não puderam ser lidas.
+    func start(photos: PHFetchResult<PHAsset>, retryFailed: Bool = false) {
         guard !isRunning else { return }
         isRunning = true
         total = photos.count
         let store = store
         let threshold = Self.similarityThreshold
+        let allowNetwork = Self.downloadsFromCloud
 
         task = Task.detached(priority: .utility) { [weak self] in
             // Cada foto precisa de duas coisas: rostos indexados e nota. Só refaz o que falta.
-            let facesDone = store.processedAssetIDs()
-            let scoresDone = store.scoredAssetIDs()
+            let facesDone = store.processedAssetIDs(includingFailed: !retryFailed)
+            let scoresDone = store.scoredAssetIDs(includingFailed: !retryFailed)
             var pending: [(asset: PHAsset, needFaces: Bool)] = []
             photos.enumerateObjects { asset, _, _ in
                 let id = asset.localIdentifier
@@ -153,7 +164,9 @@ final class FaceIndexer {
                         let lock = NSLock()
                         DispatchQueue.concurrentPerform(iterations: chunk.count) { position in
                             let item = chunk[position]
-                            let analysis = FaceAnalyzer.analyze(item.asset, embedder: embedder, needFaces: item.needFaces)
+                            let analysis = FaceAnalyzer.analyze(
+                                item.asset, embedder: embedder, needFaces: item.needFaces, allowNetwork: allowNetwork
+                            )
                             lock.lock()
                             collected[position] = (item.asset.localIdentifier, item.needFaces, analysis)
                             lock.unlock()
@@ -180,12 +193,12 @@ final class FaceIndexer {
 
                 batches += 1
                 let refresh = batches % 40 == 0
-                let analyzed = results.count
-                let found = newFaces
+                let counts = store.counts()
                 await MainActor.run {
                     guard let self else { return }
-                    self.processed += analyzed
-                    self.faceCount += found
+                    self.processed = counts.assets
+                    self.failed = counts.failed
+                    self.faceCount = counts.faces
                     if refresh { self.revision += 1 }
                 }
             }

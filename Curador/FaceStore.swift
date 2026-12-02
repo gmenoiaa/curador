@@ -104,14 +104,17 @@ final class FaceStore: @unchecked Sendable {
 
     // MARK: - Indexação
 
-    func processedAssetIDs() -> Set<String> {
-        Set(query("SELECT local_id FROM assets") { Self.text($0, 0) })
+    /// Fotos cujos rostos já foram procurados. Sem `includingFailed`, as que não puderam ser lidas ficam de fora.
+    func processedAssetIDs(includingFailed: Bool = true) -> Set<String> {
+        Set(query("SELECT local_id FROM assets" + (includingFailed ? "" : " WHERE face_count >= 0")) { Self.text($0, 0) })
     }
 
-    func counts() -> (assets: Int, faces: Int) {
-        let assets = query("SELECT COUNT(*) FROM scores") { Int(sqlite3_column_int64($0, 0)) }.first ?? 0
+    /// `assets` são as fotos com nota; `failed`, as que foram tentadas mas não puderam ser lidas.
+    func counts() -> (assets: Int, failed: Int, faces: Int) {
+        let assets = query("SELECT COUNT(*) FROM scores WHERE overall IS NOT NULL") { Int(sqlite3_column_int64($0, 0)) }.first ?? 0
+        let failed = query("SELECT COUNT(*) FROM scores WHERE overall IS NULL") { Int(sqlite3_column_int64($0, 0)) }.first ?? 0
         let faces = query("SELECT COUNT(*) FROM faces") { Int(sqlite3_column_int64($0, 0)) }.first ?? 0
-        return (assets, faces)
+        return (assets, failed, faces)
     }
 
     func transaction(_ body: () -> Void) {
@@ -155,8 +158,8 @@ final class FaceStore: @unchecked Sendable {
 
     // MARK: - Notas
 
-    func scoredAssetIDs() -> Set<String> {
-        Set(query("SELECT asset_id FROM scores") { Self.text($0, 0) })
+    func scoredAssetIDs(includingFailed: Bool = true) -> Set<String> {
+        Set(query("SELECT asset_id FROM scores" + (includingFailed ? "" : " WHERE overall IS NOT NULL")) { Self.text($0, 0) })
     }
 
     /// `score` nulo registra que a foto foi tentada mas não pôde ser lida.

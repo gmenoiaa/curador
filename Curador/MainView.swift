@@ -128,7 +128,7 @@ struct MainView: View {
         // Fotos novas (poucas) são analisadas sozinhas; um volume grande espera o botão.
         .task(id: library.photos?.count ?? 0) {
             guard let photos = library.photos, !indexer.isRunning else { return }
-            let pending = photos.count - indexer.processed
+            let pending = photos.count - indexer.processed - indexer.failed
             if pending > 0, pending <= 2000 { indexer.start(photos: photos) }
         }
         // Ao abrir, atualiza a cópia das pessoas do Fotos (nomes e rostos podem ter mudado lá).
@@ -255,7 +255,7 @@ private struct IndexingStatusView: View {
 
     var body: some View {
         let total = library.photos?.count ?? 0
-        let remaining = max(0, total - indexer.processed)
+        let remaining = max(0, total - indexer.processed - indexer.failed)
         let isDone = remaining == 0 && !indexer.isRunning
 
         VStack(alignment: .leading, spacing: 6) {
@@ -268,6 +268,13 @@ private struct IndexingStatusView: View {
                         .foregroundStyle(.secondary)
                     Spacer()
                     if usesOwnFaces { resetMenu }
+                }
+                if indexer.failed > 0 {
+                    Button("Analisar as fotos sem nota") {
+                        if let photos = library.photos { indexer.start(photos: photos, retryFailed: true) }
+                    }
+                    .controlSize(.small)
+                    .help("Tenta de novo as fotos que não puderam ser lidas. As que só estão no iCloud são baixadas, se isso estiver permitido nos Ajustes. Pode levar horas.")
                 }
             } else {
                 ProgressView(value: Double(min(indexer.processed, total)), total: Double(max(total, 1)))
@@ -300,8 +307,9 @@ private struct IndexingStatusView: View {
 
     private func summary(total: Int, done: Bool) -> String {
         var text = done
-            ? "\(total.formatted()) fotos analisadas"
+            ? "\(indexer.processed.formatted()) fotos analisadas"
             : "\(indexer.processed.formatted()) de \(total.formatted()) fotos analisadas"
+        if indexer.failed > 0 { text += " · \(indexer.failed.formatted()) sem nota" }
         if usesOwnFaces { text += " · \(indexer.faceCount.formatted()) rostos" }
         return text
     }

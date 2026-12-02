@@ -3,6 +3,7 @@ import SwiftUI
 /// Ajustes do app: chave da API e confirmação de envio.
 struct SettingsView: View {
     @AppStorage("confirmBeforeSending") private var confirmBeforeSending = true
+    @AppStorage("downloadForAnalysis") private var downloadForAnalysis = true
     @AppStorage(PeopleSource.defaultsKey) private var peopleSource = PeopleSource.curador.rawValue
     @Environment(FaceIndexer.self) private var indexer
     @State private var isImporting = false
@@ -38,6 +39,14 @@ struct SettingsView: View {
                 Text("Pessoas")
             } footer: {
                 Text("“Pessoas do app Fotos” usa as pessoas que você já nomeou no Fotos. O Curador lê o banco interno da biblioteca, só para leitura. Não é uma interface oficial da Apple: pode deixar de funcionar em uma versão futura do macOS, e nesse caso basta voltar para o reconhecimento do Curador.")
+            }
+
+            Section {
+                Toggle("Baixar do iCloud as fotos que não estão no Mac", isOn: $downloadForAnalysis)
+            } header: {
+                Text("Análise")
+            } footer: {
+                Text("Com “Otimizar Armazenamento do Mac” ligado no Fotos, muitas fotos ficam só no iCloud. Sem baixá-las, o Curador não consegue dar nota e elas ficam fora das seleções. O download usa a sua rede e pode levar horas na primeira vez.")
             }
 
             Section {
