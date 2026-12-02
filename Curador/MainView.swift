@@ -45,6 +45,7 @@ struct MainView: View {
     @State private var minimumScore = 0
     @State private var people: [Person] = []
     @State private var scores: [String: Float] = [:]
+    @AppStorage(PeopleSource.defaultsKey) private var peopleSource = PeopleSource.curador.rawValue
     @State private var critiqueScores: [String: Float] = [:]
     @State private var source = PhotoSource()
     @State private var renaming: Person?
@@ -58,7 +59,7 @@ struct MainView: View {
     }
 
     private var filterKey: String {
-        "\(selectedPeople)|\(matchAll)|\(sortByScore)|\(minimumScore)|\(indexer.revision)|\(library.photos?.count ?? 0)"
+        "\(selectedPeople)|\(matchAll)|\(sortByScore)|\(minimumScore)|\(indexer.revision)|\(library.photos?.count ?? 0)|\(peopleSource)"
     }
 
     var body: some View {
@@ -70,24 +71,29 @@ struct MainView: View {
                 Label("Momentos", systemImage: "calendar.day.timeline.left")
                     .tag(SidebarItem.moments)
 
-                Section("Pessoas") {
+                Section(peopleSource == PeopleSource.photos.rawValue ? "Pessoas do Fotos" : "Pessoas") {
                     ForEach(people) { person in
                         PersonRow(person: person)
                             .tag(SidebarItem.person(person.id))
                             .contextMenu {
-                                Button("Renomear…") {
-                                    newName = person.name
-                                    renaming = person
-                                }
-                                Button("Remover nome", role: .destructive) {
-                                    selection.remove(.person(person.id))
-                                    indexer.store.removePerson(person.id)
-                                    indexer.touch()
+                                // As pessoas do Fotos são nomeadas lá, não aqui.
+                                if peopleSource == PeopleSource.curador.rawValue {
+                                    Button("Renomear…") {
+                                        newName = person.name
+                                        renaming = person
+                                    }
+                                    Button("Remover nome", role: .destructive) {
+                                        selection.remove(.person(person.id))
+                                        indexer.store.removePerson(person.id)
+                                        indexer.touch()
+                                    }
                                 }
                             }
                     }
-                    Label("Rostos sem nome", systemImage: "person.crop.circle.badge.questionmark")
-                        .tag(SidebarItem.unnamed)
+                    if peopleSource == PeopleSource.curador.rawValue {
+                        Label("Rostos sem nome", systemImage: "person.crop.circle.badge.questionmark")
+                            .tag(SidebarItem.unnamed)
+                    }
                 }
             }
             .navigationSplitViewColumnWidth(min: 220, ideal: 250)
@@ -109,6 +115,17 @@ struct MainView: View {
             guard let photos = library.photos, !indexer.isRunning else { return }
             let pending = photos.count - indexer.processed
             if pending > 0, pending <= 2000 { indexer.start(photos: photos) }
+        }
+        // Ao abrir, atualiza a cópia das pessoas do Fotos (nomes e rostos podem ter mudado lá).
+        .task {
+            guard peopleSource == PeopleSource.photos.rawValue else { return }
+            let store = indexer.store
+            _ = await Task.detached(priority: .utility) { try? PhotosPeopleImporter.importPeople(into: store) }.value
+            indexer.touch()
+        }
+        // Os identificadores das pessoas mudam com a origem: a seleção antiga deixa de valer.
+        .onChange(of: peopleSource) {
+            selection = [.all]
         }
         .task(id: filterKey) {
             people = indexer.store.people()

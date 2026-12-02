@@ -15,6 +15,7 @@ struct CuradorApp: App {
 
         Settings {
             SettingsView()
+                .environment(indexer)
         }
     }
 

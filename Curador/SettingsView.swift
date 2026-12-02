@@ -3,12 +3,43 @@ import SwiftUI
 /// Ajustes do app: chave da API e confirmação de envio.
 struct SettingsView: View {
     @AppStorage("confirmBeforeSending") private var confirmBeforeSending = true
+    @AppStorage(PeopleSource.defaultsKey) private var peopleSource = PeopleSource.curador.rawValue
+    @Environment(FaceIndexer.self) private var indexer
+    @State private var isImporting = false
+    @State private var importStatus: String?
+    @State private var failure: PresentedError?
     @State private var draft = ""
     @State private var hasKey = APIKeyStore.read() != nil
     @State private var status: String?
 
     var body: some View {
         Form {
+            Section {
+                Picker("Origem das pessoas", selection: $peopleSource) {
+                    Text("Reconhecimento do Curador").tag(PeopleSource.curador.rawValue)
+                    Text("Pessoas do app Fotos").tag(PeopleSource.photos.rawValue)
+                }
+                .pickerStyle(.radioGroup)
+                if peopleSource == PeopleSource.photos.rawValue {
+                    HStack {
+                        Button("Atualizar do Fotos agora") {
+                            Task { await importFromPhotos() }
+                        }
+                        .disabled(isImporting)
+                        if isImporting { ProgressView().controlSize(.small) }
+                        if let importStatus {
+                            Text(importStatus)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } header: {
+                Text("Pessoas")
+            } footer: {
+                Text("“Pessoas do app Fotos” usa as pessoas que você já nomeou no Fotos. O Curador lê o banco interno da biblioteca, só para leitura. Não é uma interface oficial da Apple: pode deixar de funcionar em uma versão futura do macOS, e nesse caso basta voltar para o reconhecimento do Curador.")
+            }
+
             Section {
                 if hasKey {
                     LabeledContent("Chave da API") {
@@ -54,7 +85,38 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .errorAlert($failure)
+        .onChange(of: peopleSource) { _, new in
+            if new == PeopleSource.photos.rawValue {
+                Task { await importFromPhotos() }
+            } else {
+                indexer.touch()
+            }
+        }
+        .onAppear {
+            let counts = indexer.store.photosPeopleCounts()
+            if counts.people > 0 { importStatus = "\(counts.people) pessoas, \(counts.faces) rostos" }
+        }
         .frame(width: 480)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+extension SettingsView {
+    /// Lê as pessoas do Fotos em segundo plano. Se falhar, volta para o reconhecimento do Curador.
+    fileprivate func importFromPhotos() async {
+        isImporting = true
+        defer { isImporting = false }
+        let store = indexer.store
+        do {
+            let counts = try await Task.detached(priority: .userInitiated) {
+                try PhotosPeopleImporter.importPeople(into: store)
+            }.value
+            importStatus = "\(counts.people) pessoas, \(counts.faces) rostos"
+        } catch {
+            failure = PresentedError(error, title: "Não foi possível usar as pessoas do Fotos")
+            if indexer.store.photosPeopleCounts().people == 0 { peopleSource = PeopleSource.curador.rawValue }
+        }
+        indexer.touch()
     }
 }

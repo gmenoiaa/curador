@@ -68,6 +68,11 @@ final class FaceStore: @unchecked Sendable {
         CREATE TABLE IF NOT EXISTS places (key TEXT PRIMARY KEY, name TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS prints (asset_id TEXT PRIMARY KEY, vector BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS curations (moment_id TEXT PRIMARY KEY, json BLOB NOT NULL, created REAL);
+        CREATE TABLE IF NOT EXISTS photos_people (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS photos_faces (
+            person_id INTEGER NOT NULL, asset_id TEXT NOT NULL, x REAL, y REAL, w REAL, h REAL, quality REAL);
+        CREATE INDEX IF NOT EXISTS photos_faces_person ON photos_faces (person_id, quality);
+        CREATE INDEX IF NOT EXISTS photos_faces_asset ON photos_faces (asset_id);
         CREATE TABLE IF NOT EXISTS moment_links (id INTEGER PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS moment_titles (moment_id TEXT PRIMARY KEY, title TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS moment_notes (moment_id TEXT PRIMARY KEY, note TEXT NOT NULL);
@@ -250,6 +255,12 @@ final class FaceStore: @unchecked Sendable {
     /// Pessoas nomeadas que aparecem em cada foto.
     func peopleByAsset() -> [String: Set<Int64>] {
         var map: [String: Set<Int64>] = [:]
+        if PeopleSource.current == .photos {
+            _ = query("SELECT DISTINCT asset_id, person_id FROM photos_faces") {
+                map[Self.text($0, 0), default: []].insert(sqlite3_column_int64($0, 1))
+            }
+            return map
+        }
         _ = query("""
         SELECT DISTINCT f.asset_id, c.person_id FROM faces f
         JOIN clusters c ON c.id = f.cluster_id WHERE c.person_id IS NOT NULL
@@ -412,6 +423,7 @@ final class FaceStore: @unchecked Sendable {
     }
 
     func people() -> [Person] {
+        if PeopleSource.current == .photos { return photosPeople() }
         let rows = query("""
         SELECT p.id, p.name,
                (SELECT COUNT(DISTINCT f.asset_id) FROM faces f
@@ -464,11 +476,57 @@ final class FaceStore: @unchecked Sendable {
     func assetIDs(forPeople ids: [Int64], matchAll: Bool) -> [String] {
         guard !ids.isEmpty else { return [] }
         let marks = ids.map { _ in "?" }.joined(separator: ",")
+        if PeopleSource.current == .photos {
+            return query("""
+            SELECT asset_id FROM photos_faces WHERE person_id IN (\(marks))
+            GROUP BY asset_id HAVING COUNT(DISTINCT person_id) >= ?
+            """, ids + [Int64(matchAll ? ids.count : 1)]) { Self.text($0, 0) }
+        }
         return query("""
         SELECT f.asset_id FROM faces f JOIN clusters c ON c.id = f.cluster_id
         WHERE c.person_id IN (\(marks))
         GROUP BY f.asset_id HAVING COUNT(DISTINCT c.person_id) >= ?
         """, ids + [Int64(matchAll ? ids.count : 1)]) { Self.text($0, 0) }
+    }
+
+    // MARK: - Pessoas do app Fotos
+
+    /// Substitui a cópia local das pessoas do Fotos pelo que acabou de ser lido.
+    func replacePhotosPeople(_ people: [(id: Int64, name: String)], faces: [PhotosFace]) {
+        transaction {
+            run("DELETE FROM photos_faces")
+            run("DELETE FROM photos_people")
+            for person in people {
+                run("INSERT INTO photos_people (id, name) VALUES (?, ?)", [person.id, person.name])
+            }
+            for face in faces {
+                run("INSERT INTO photos_faces (person_id, asset_id, x, y, w, h, quality) VALUES (?,?,?,?,?,?,?)", [
+                    face.personID, face.assetID, Double(face.rect.minX), Double(face.rect.minY),
+                    Double(face.rect.width), Double(face.rect.height), face.quality,
+                ])
+            }
+        }
+    }
+
+    func photosPeopleCounts() -> (people: Int, faces: Int) {
+        let people = query("SELECT COUNT(*) FROM photos_people") { Int(sqlite3_column_int64($0, 0)) }.first ?? 0
+        let faces = query("SELECT COUNT(*) FROM photos_faces") { Int(sqlite3_column_int64($0, 0)) }.first ?? 0
+        return (people, faces)
+    }
+
+    private func photosPeople() -> [Person] {
+        let rows = query("""
+        SELECT p.id, p.name, COUNT(DISTINCT f.asset_id)
+        FROM photos_people p JOIN photos_faces f ON f.person_id = p.id
+        GROUP BY p.id ORDER BY p.name COLLATE NOCASE
+        """) { (sqlite3_column_int64($0, 0), Self.text($0, 1), Int(sqlite3_column_int64($0, 2))) }
+        return rows.map { id, name, count in
+            let face = query("""
+            SELECT asset_id, x, y, w, h FROM photos_faces
+            WHERE person_id = ? ORDER BY quality DESC LIMIT 1
+            """, [id]) { Self.faceRef($0, from: 0) }.first
+            return Person(id: id, name: name, photoCount: count, face: face)
+        }
     }
 
     // MARK: - SQLite
