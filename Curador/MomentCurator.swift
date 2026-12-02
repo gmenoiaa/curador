@@ -30,7 +30,59 @@ enum MomentCurator {
     }
 
     /// Acima disso duas fotos contam como a mesma cena. Com 0,82 cenas diferentes do mesmo lugar se fundiam.
-    private static let sameSceneSimilarity: Float = 0.9
+    private static let sameSceneSimilarity: Float = 0.88
+
+    /// Uma cena: fotos seguidas e parecidas (rajadas, várias tentativas da mesma pose).
+    struct Scene: Identifiable {
+        let id: Int
+        /// Em ordem cronológica.
+        let assetIDs: [String]
+        /// A de maior nota local.
+        let bestID: String
+        let start: Date
+    }
+
+    /// Quanto tempo pode passar entre duas fotos da mesma cena.
+    private static let sceneGap: TimeInterval = 10 * 60
+
+    /// Agrupa as fotos em cenas. Cada foto entra na cena recente mais parecida, comparando com as
+    /// últimas fotos dela (não só a primeira), para acompanhar pequenas mudanças de pose e ângulo.
+    private static func groupScenes(_ ordered: [Candidate]) -> [[Int]] {
+        var groups: [[Int]] = []
+        for (index, candidate) in ordered.enumerated() {
+            var match: Int?
+            var bestSimilarity = sameSceneSimilarity
+            for group in groups.indices.reversed() {
+                guard let last = groups[group].last else { continue }
+                // As cenas estão em ordem de início; depois de um tempo sem fotos a cena está encerrada.
+                if candidate.date.timeIntervalSince(ordered[last].date) > sceneGap { continue }
+                let similarity = groups[group].suffix(3).map { dot(ordered[$0].print, candidate.print) }.max() ?? 0
+                if similarity >= bestSimilarity {
+                    bestSimilarity = similarity
+                    match = group
+                }
+            }
+            if let match {
+                groups[match].append(index)
+            } else {
+                groups.append([index])
+            }
+        }
+        return groups
+    }
+
+    /// As cenas de um momento, em ordem cronológica, com a melhor foto de cada uma.
+    static func scenes(_ candidates: [Candidate]) -> [Scene] {
+        let ordered = candidates.sorted { $0.date < $1.date }
+        return groupScenes(ordered).enumerated().map { offset, members in
+            // Em empate de nota, fica a mais recente: costuma ser a tentativa que deu certo.
+            let best = members.max { (ordered[$0].score, ordered[$0].date) < (ordered[$1].score, ordered[$1].date) }!
+            return Scene(
+                id: offset, assetIDs: members.map { ordered[$0].id },
+                bestID: ordered[best].id, start: ordered[members[0]].date
+            )
+        }
+    }
 
     /// Quantas fotos sugerir para um momento com `count` fotos.
     static func targetSize(for count: Int) -> Int {
@@ -44,17 +96,7 @@ enum MomentCurator {
 
         // 1. Cenas repetidas (rajadas, várias tentativas da mesma foto) viram um grupo;
         //    fica a melhor de cada, e grupos grandes ganham um pequeno bônus (a cena importava).
-        var groups: [[Int]] = []
-        var leaders: [[Float]] = []
-        for (index, candidate) in ordered.enumerated() {
-            if let match = leaders.indices.max(by: { dot(leaders[$0], candidate.print) < dot(leaders[$1], candidate.print) }),
-               dot(leaders[match], candidate.print) >= sameSceneSimilarity {
-                groups[match].append(index)
-            } else {
-                groups.append([index])
-                leaders.append(candidate.print)
-            }
-        }
+        let groups = groupScenes(ordered)
         struct Representative {
             let candidate: Candidate
             let base: Float

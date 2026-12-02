@@ -176,6 +176,10 @@ struct MomentDetailView: View {
     @State private var hasAPIKey = false
     @State private var isConfirmingTreatment = false
     @State private var occasion = ""
+    @State private var showScenes = false
+    @State private var scenes: [MomentCurator.Scene]?
+    /// A foto escolhida de cada cena, quando o usuário troca a sugerida.
+    @State private var sceneChoices: [Int: String] = [:]
 
     /// Quantas candidatas, no máximo, vão para o Claude.
     private static let shortlistLimit = 30
@@ -197,17 +201,39 @@ struct MomentDetailView: View {
     }
 
     var body: some View {
-        PhotoGridView(
-            source: source,
-            scores: scores,
-            title: curation?.title ?? place ?? moment.dateText,
-            suggestedAlbumName: albumName,
-            preselection: suggestion.map(Set.init),
-            adjustmentsFor: { curation?.treatment(for: $0) }
-        )
+        Group {
+            if showScenes {
+                MomentScenesView(scenes: scenes, scores: scores, choices: $sceneChoices)
+                    .navigationTitle(curation?.title ?? place ?? moment.dateText)
+                    .navigationSubtitle(scenes.map { "\($0.count) cenas em \(moment.assetIDs.count) fotos" } ?? "")
+            } else {
+                PhotoGridView(
+                    source: source,
+                    scores: scores,
+                    title: curation?.title ?? place ?? moment.dateText,
+                    suggestedAlbumName: albumName,
+                    preselection: suggestion.map(Set.init),
+                    adjustmentsFor: { curation?.treatment(for: $0) }
+                )
+            }
+        }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 6) {
             HStack(spacing: 12) {
+                Picker("Visão", selection: $showScenes) {
+                    Text("Fotos").tag(false)
+                    Text("Cenas").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .help("Cenas agrupam as fotos parecidas tiradas em sequência e destacam a melhor de cada grupo")
+
+                if showScenes {
+                    Button("Usar a melhor de cada cena") { useSceneChoices() }
+                        .disabled(scenes == nil)
+                        .help("Seleciona a foto destacada de cada cena, pronta para virar álbum")
+                } else {
                 Button(suggestion == nil ? "Sugerir seleção" : "Sugerir de novo") {
                     Task { await curateLocally() }
                 }
@@ -241,6 +267,7 @@ struct MomentDetailView: View {
                     Toggle("Ver só a seleção", isOn: $showOnlySuggestion)
                         .toggleStyle(.checkbox)
                         .fixedSize()
+                }
                 }
                 if isWorking { ProgressView().controlSize(.small) }
                 Text(status ?? moment.dateText)
@@ -287,6 +314,33 @@ struct MomentDetailView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             hasAPIKey = APIKeyStore.read() != nil
         }
+        .task(id: showScenes) {
+            if showScenes { await loadScenes() }
+        }
+    }
+
+    /// Agrupa o momento em cenas na primeira vez que a visão é aberta.
+    private func loadScenes() async {
+        guard scenes == nil else { return }
+        isWorking = true
+        defer { isWorking = false }
+        let candidates = await candidates()
+        let result = await Task.detached(priority: .userInitiated) {
+            MomentCurator.scenes(candidates)
+        }.value
+        scenes = result
+        status = "\(result.count) cenas em \(candidates.count) fotos"
+    }
+
+    /// Transforma a escolha de cada cena na seleção do momento.
+    private func useSceneChoices() {
+        guard let scenes else { return }
+        let chosen = scenes.map { sceneChoices[$0.id] ?? $0.bestID }
+        curation = nil
+        suggestion = chosen
+        showOnlySuggestion = true
+        showScenes = false
+        status = "\(chosen.count) fotos, uma de cada cena"
     }
 
     private func apply(_ curation: MomentCuration) {
@@ -478,5 +532,62 @@ private struct CurationReasonsView: View {
             .padding(16)
         }
         .frame(width: 420, height: 460)
+    }
+}
+
+/// As cenas de um momento, uma por linha. A foto destacada é a escolhida da cena; clicar em outra troca.
+private struct MomentScenesView: View {
+    @Environment(PhotoLibrary.self) private var library
+
+    let scenes: [MomentCurator.Scene]?
+    let scores: [String: Float]
+    @Binding var choices: [Int: String]
+
+    @State private var assets: [String: PHAsset] = [:]
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14) {
+                ForEach(scenes ?? []) { scene in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(header(scene))
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            LazyHStack(spacing: 6) {
+                                ForEach(scene.assetIDs, id: \.self) { id in
+                                    if let asset = assets[id] {
+                                        ThumbnailView(
+                                            asset: asset,
+                                            isSelected: (choices[scene.id] ?? scene.bestID) == id,
+                                            score: scores[id]
+                                        )
+                                        .frame(width: 130, height: 130)
+                                        .onTapGesture { choices[scene.id] = id }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(12)
+        }
+        .overlay {
+            if scenes == nil {
+                ProgressView("Separando as cenas…")
+            }
+        }
+        .task(id: scenes?.count ?? -1) {
+            guard let scenes else { return }
+            let ids = Set(scenes.flatMap(\.assetIDs))
+            assets = Dictionary(uniqueKeysWithValues: library.assets(withIdentifiers: ids).map { ($0.localIdentifier, $0) })
+        }
+    }
+
+    private func header(_ scene: MomentCurator.Scene) -> String {
+        let time = scene.start.formatted(date: .omitted, time: .shortened)
+        let count = scene.assetIDs.count
+        return "Cena \(scene.id + 1) · \(time) · \(count == 1 ? "1 foto" : "\(count) fotos")"
     }
 }

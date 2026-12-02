@@ -55,6 +55,9 @@ struct PhotoGridView: View {
         .onChange(of: preselection) { _, new in
             if let new { selection = new }
         }
+        .onAppear {
+            if let preselection, selection.isEmpty { selection = preselection }
+        }
         .navigationTitle(title)
         .navigationSubtitle(subtitle(total: count))
         .toolbar {
