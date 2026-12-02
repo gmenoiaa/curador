@@ -19,9 +19,6 @@ struct PhotoGridView: View {
     @State private var selection: Set<String> = []
     /// No modo de seleção, o clique marca fotos; fora dele, o clique duplo abre os detalhes.
     @State private var isSelecting = false
-    @State private var isNamingAlbum = false
-    @State private var albumName = ""
-    @State private var feedback: Feedback?
     @State private var detail: DetailItem?
     /// Texto de andamento enquanto as fotos são exportadas.
     @State private var exportStatus: String?
@@ -74,6 +71,10 @@ struct PhotoGridView: View {
             }
         }
         .navigationTitle(title)
+        .photoActions(
+            selection: selection, isActive: isSelecting, suggestedAlbumName: suggestedAlbumName,
+            status: $exportStatus, onAlbumCreated: { selection.removeAll() }
+        )
         .navigationSubtitle(subtitle(total: count))
         .toolbar {
             ToolbarItemGroup {
@@ -91,26 +92,6 @@ struct PhotoGridView: View {
                 .disabled(selection.isEmpty)
                 .help("Limpar seleção")
 
-                Button("Criar álbum", systemImage: "rectangle.stack.badge.plus") {
-                    albumName = suggestedAlbumName
-                    isNamingAlbum = true
-                }
-                .disabled(selection.isEmpty)
-                .help("Criar álbum no Fotos com as fotos selecionadas")
-
-                Button("Favoritar", systemImage: "heart") { setFavorite(true, for: selection) }
-                    .disabled(selection.isEmpty)
-                    .help("Marcar as fotos selecionadas como favoritas no Fotos")
-
-                Button("Exportar", systemImage: "square.and.arrow.down") { exportToFolder() }
-                    .disabled(selection.isEmpty || exportStatus != nil)
-                    .help("Salvar as fotos selecionadas como JPEG em uma pasta")
-
-                Button("Enviar pelo WhatsApp", systemImage: "paperplane") { sendToWhatsApp() }
-                    .disabled(selection.isEmpty || exportStatus != nil || PhotoExporter.whatsAppURL == nil)
-                    .help(PhotoExporter.whatsAppURL == nil
-                        ? "O WhatsApp não está instalado neste Mac"
-                        : "Prepara as fotos selecionadas para enviar pelo WhatsApp")
                 }
 
                 Button(isSelecting ? "Concluir" : "Selecionar") {
@@ -120,25 +101,6 @@ struct PhotoGridView: View {
                 .help(isSelecting
                     ? "Sair do modo de seleção"
                     : "Selecionar várias fotos, por exemplo para criar um álbum")
-            }
-        }
-        .alert("Novo álbum", isPresented: $isNamingAlbum) {
-            TextField("Nome do álbum", text: $albumName)
-            Button("Cancelar", role: .cancel) {}
-            Button("Criar") { createAlbum() }
-                .disabled(albumName.trimmingCharacters(in: .whitespaces).isEmpty)
-        } message: {
-            Text("O álbum será criado no app Fotos com \(selection.count) foto(s).")
-        }
-        .alert(item: $feedback) { feedback in
-            if feedback.opensWhatsApp {
-                Alert(
-                    title: Text(feedback.title), message: Text(feedback.message),
-                    primaryButton: .default(Text("Abrir o WhatsApp")) { PhotoExporter.openWhatsApp() },
-                    secondaryButton: .cancel(Text("Cancelar"))
-                )
-            } else {
-                Alert(title: Text(feedback.title), message: Text(feedback.message))
             }
         }
         .errorAlert($failure)
@@ -160,35 +122,6 @@ struct PhotoGridView: View {
         }
     }
 
-    /// As fotos selecionadas, como objetos da biblioteca.
-    private var selectedAssets: [PHAsset] { library.assets(withIdentifiers: selection) }
-
-    private func exportToFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.prompt = String(localized: "Exportar")
-        panel.message = String(localized: "Escolha a pasta onde salvar \(selection.count) foto(s)")
-        guard panel.runModal() == .OK, let folder = panel.url else { return }
-        let assets = selectedAssets
-        Task {
-            defer { exportStatus = nil }
-            do {
-                let urls = try await PhotoExporter.export(assets, to: folder) { done in
-                    exportStatus = String(localized: "Exportando \(done) de \(assets.count)…")
-                }
-                feedback = Feedback(
-                    title: String(localized: "Fotos exportadas"),
-                    message: String(localized: "\(urls.count) foto(s) salva(s) em “\(folder.lastPathComponent)”.")
-                )
-                NSWorkspace.shared.activateFileViewerSelecting(urls)
-            } catch {
-                failure = PresentedError(error, title: String(localized: "Não foi possível exportar"))
-            }
-        }
-    }
-
     private func setFavorite(_ value: Bool, for identifiers: Set<String>) {
         Task {
             do {
@@ -199,53 +132,6 @@ struct PhotoGridView: View {
         }
     }
 
-    private func sendToWhatsApp() {
-        let assets = selectedAssets
-        Task {
-            defer { exportStatus = nil }
-            do {
-                let result = try await PhotoExporter.sendToWhatsApp(assets) { done in
-                    exportStatus = String(localized: "Preparando \(done) de \(assets.count) para o WhatsApp…")
-                }
-                if result.needsPaste {
-                    feedback = Feedback(
-                        title: String(localized: "\(result.count) fotos copiadas"),
-                        message: String(localized: "O WhatsApp só recebe uma foto por vez quando ela é aberta direto. Abra a conversa e cole com ⌘V para enviar todas juntas."),
-                        opensWhatsApp: true
-                    )
-                }
-            } catch {
-                failure = PresentedError(error, title: String(localized: "Não foi possível enviar pelo WhatsApp"))
-            }
-        }
-    }
-
-    private func createAlbum() {
-        let name = albumName.trimmingCharacters(in: .whitespaces)
-        let chosen = selection
-        Task {
-            do {
-                try await library.createAlbum(named: name, with: chosen)
-                feedback = Feedback(
-                    title: String(localized: "Álbum criado"),
-                    message: String(localized: "“\(name)” foi criado no Fotos com \(chosen.count) foto(s).")
-                )
-                selection.removeAll()
-            } catch {
-                feedback = Feedback(
-                    title: String(localized: "Não foi possível criar o álbum"),
-                    message: error.localizedDescription
-                )
-            }
-        }
-    }
-}
-
-private struct Feedback: Identifiable {
-    let id = UUID()
-    let title: String
-    let message: String
-    var opensWhatsApp = false
 }
 
 private struct DetailItem: Identifiable {

@@ -434,6 +434,8 @@ struct MomentDetailView: View {
     @State private var scenes: [MomentCurator.Scene]?
     /// A foto escolhida de cada cena, quando o usuário troca a sugerida.
     @State private var sceneChoices: [Int: String] = [:]
+    /// Andamento de uma exportação feita a partir das cenas.
+    @State private var sceneStatus: String?
     /// Pessoas com nome que aparecem neste momento, da mais para a menos frequente.
     @State private var momentPeople: [PersonCount] = []
     /// Pessoas em que a seleção deve se concentrar (vazio = todas).
@@ -523,7 +525,12 @@ struct MomentDetailView: View {
             if showScenes {
                 MomentScenesView(scenes: scenes, scores: scores, choices: $sceneChoices)
                     .navigationTitle(displayTitle)
-                    .navigationSubtitle(scenes.map { "\($0.count) cenas em \(moment.assetIDs.count) fotos" } ?? "")
+                    .navigationSubtitle(sceneStatus ?? scenes.map { "\($0.count) cenas em \(moment.assetIDs.count) fotos" } ?? "")
+                    // As ações valem para a foto destacada de cada cena.
+                    .photoActions(
+                        selection: Set((scenes ?? []).map { sceneChoices[$0.id] ?? $0.bestID }),
+                        suggestedAlbumName: albumName, status: $sceneStatus
+                    )
             } else {
                 PhotoGridView(
                     source: source,
@@ -965,7 +972,11 @@ private struct MomentScenesView: View {
                                         ThumbnailView(
                                             asset: asset,
                                             isSelected: (choices[scene.id] ?? scene.bestID) == id,
-                                            score: scores[id]
+                                            score: scores[id],
+                                            onToggleFavorite: {
+                                                let value = !library.isFavorite(asset)
+                                                Task { try? await library.setFavorite(value, for: [id]) }
+                                            }
                                         )
                                         .frame(width: 130, height: 130)
                                         .onTapGesture { choices[scene.id] = id }
