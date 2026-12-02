@@ -1,0 +1,401 @@
+import Photos
+import SwiftUI
+
+/// Imagem de uma foto da biblioteca, carregada pelo identificador.
+struct AssetImage: View {
+    let assetID: String
+    @State private var image: NSImage?
+
+    var body: some View {
+        Color.clear
+            .overlay {
+                if let image {
+                    Image(nsImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Rectangle().fill(.quaternary)
+                }
+            }
+            .clipped()
+            .task(id: assetID) {
+                guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [assetID], options: nil).firstObject else { return }
+                let options = PHImageRequestOptions()
+                options.deliveryMode = .opportunistic
+                options.isNetworkAccessAllowed = true
+                PHImageManager.default().requestImage(
+                    for: asset, targetSize: CGSize(width: 640, height: 640), contentMode: .aspectFill, options: options
+                ) { result, _ in
+                    guard let result else { return }
+                    DispatchQueue.main.async { image = result }
+                }
+            }
+    }
+}
+
+/// Lista de momentos da biblioteca, cada um candidato a álbum.
+struct MomentsView: View {
+    @Environment(PhotoLibrary.self) private var library
+    @Environment(FaceIndexer.self) private var indexer
+
+    let scores: [String: Float]
+    let people: [Person]
+
+    @State private var moments: [Moment]?
+
+    private let columns = [GridItem(.adaptive(minimum: 230, maximum: 320), spacing: 16, alignment: .top)]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: columns, spacing: 20) {
+                    ForEach(moments ?? []) { moment in
+                        NavigationLink(value: moment) {
+                            MomentCard(moment: moment, people: people)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(16)
+            }
+            .overlay {
+                if moments == nil {
+                    ProgressView("Agrupando fotos em momentos…")
+                } else if moments?.isEmpty == true {
+                    ContentUnavailableView(
+                        "Nenhum momento encontrado",
+                        systemImage: "calendar",
+                        description: Text("Momentos são grupos de 10 ou mais fotos próximas no tempo e no lugar.")
+                    )
+                }
+            }
+            .navigationTitle("Momentos")
+            .navigationSubtitle(moments.map { "\($0.count) momentos" } ?? "")
+            .navigationDestination(for: Moment.self) { moment in
+                MomentDetailView(moment: moment, scores: scores, people: people)
+            }
+        }
+        .task(id: "\(indexer.revision)|\(library.photos?.count ?? 0)") {
+            guard let photos = library.photos else { return }
+            let store = indexer.store
+            let scores = scores
+            moments = await Task.detached(priority: .userInitiated) {
+                MomentBuilder.build(
+                    photos: photos, scores: scores,
+                    excluded: store.utilityAssetIDs(), peopleByAsset: store.peopleByAsset()
+                )
+            }.value
+        }
+    }
+}
+
+/// Título de um momento: o lugar quando há localização, senão a data.
+struct MomentTitle {
+    static func place(for moment: Moment, store: FaceStore) async -> String? {
+        guard let latitude = moment.latitude, let longitude = moment.longitude else { return nil }
+        return await PlaceResolver.shared.name(latitude: latitude, longitude: longitude, store: store)
+    }
+
+    static func albumName(place: String?, moment: Moment) -> String {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate(moment.isTrip ? "MMMM yyyy" : "d MMM yyyy")
+        let date = formatter.string(from: moment.start)
+        return place.map { "\($0) – \(date)" } ?? date
+    }
+}
+
+private struct MomentCard: View {
+    @Environment(FaceIndexer.self) private var indexer
+
+    let moment: Moment
+    let people: [Person]
+
+    @State private var place: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            AssetImage(assetID: moment.coverID)
+                .aspectRatio(1.5, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(alignment: .topLeading) {
+                    if moment.isTrip {
+                        Label("Viagem", systemImage: "airplane")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(.black.opacity(0.65), in: Capsule())
+                            .foregroundStyle(.white)
+                            .padding(8)
+                    }
+                }
+
+            Text(place ?? moment.dateText)
+                .font(.headline)
+                .lineLimit(1)
+            Text(place == nil ? "\(moment.assetIDs.count) fotos" : "\(moment.dateText) · \(moment.assetIDs.count) fotos")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            if !names.isEmpty {
+                Label(names, systemImage: "person.2")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .contentShape(Rectangle())
+        .task(id: moment.id) {
+            place = await MomentTitle.place(for: moment, store: indexer.store)
+        }
+    }
+
+    private var names: String {
+        let lookup = Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0.name) })
+        return moment.peopleIDs.compactMap { lookup[$0] }.joined(separator: ", ")
+    }
+}
+
+/// Fotos de um momento, com a seleção sugerida para o álbum.
+struct MomentDetailView: View {
+    @Environment(PhotoLibrary.self) private var library
+    @Environment(FaceIndexer.self) private var indexer
+    @AppStorage("confirmBeforeSending") private var confirmBeforeSending = true
+
+    let moment: Moment
+    let scores: [String: Float]
+    let people: [Person]
+
+    @State private var place: String?
+    @State private var suggestion: [String]?
+    @State private var curation: MomentCuration?
+    @State private var showOnlySuggestion = false
+    @State private var isWorking = false
+    @State private var status: String?
+    @State private var isConfirmingSend = false
+    @State private var isShowingReasons = false
+    @State private var hasAPIKey = false
+
+    /// Quantas candidatas, no máximo, vão para o Claude.
+    private static let shortlistLimit = 30
+
+    private var source: PhotoSource {
+        let ids = showOnlySuggestion ? (suggestion ?? moment.assetIDs) : moment.assetIDs
+        let fetch = library.fetch(identifiers: ids)
+        // A busca vem da mais recente para a mais antiga; um momento se lê do começo ao fim.
+        return PhotoSource(fetch: fetch, order: Array((0..<fetch.count).reversed()))
+    }
+
+    private var albumName: String {
+        if let curation {
+            let formatter = DateFormatter()
+            formatter.setLocalizedDateFormatFromTemplate(moment.isTrip ? "MMMM yyyy" : "d MMM yyyy")
+            return "\(curation.title) – \(formatter.string(from: moment.start))"
+        }
+        return MomentTitle.albumName(place: place, moment: moment)
+    }
+
+    var body: some View {
+        PhotoGridView(
+            source: source,
+            scores: scores,
+            title: curation?.title ?? place ?? moment.dateText,
+            suggestedAlbumName: albumName,
+            preselection: suggestion.map(Set.init)
+        )
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: 12) {
+                Button(suggestion == nil ? "Sugerir seleção" : "Sugerir de novo") {
+                    Task { await curateLocally() }
+                }
+                .help("Escolhe as melhores fotos deste momento, sem repetir cenas e cobrindo as pessoas e o decorrer do evento")
+
+                Button("Curadoria do Claude…") {
+                    if confirmBeforeSending {
+                        isConfirmingSend = true
+                    } else {
+                        Task { await curateWithClaude() }
+                    }
+                }
+                .disabled(!hasAPIKey)
+                .fixedSize()
+                .help(hasAPIKey
+                    ? "O Claude vê as candidatas e escolhe o conjunto que conta a história do momento"
+                    : "Adicione sua chave da API da Anthropic nos Ajustes para usar")
+
+                if curation != nil {
+                    Button("Por quê?") { isShowingReasons = true }
+                        .popover(isPresented: $isShowingReasons, arrowEdge: .bottom) {
+                            if let curation { CurationReasonsView(curation: curation) }
+                        }
+                }
+                if suggestion != nil {
+                    Toggle("Ver só a seleção", isOn: $showOnlySuggestion)
+                        .toggleStyle(.checkbox)
+                        .fixedSize()
+                }
+                if isWorking { ProgressView().controlSize(.small) }
+                Text(status ?? moment.dateText)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 0)
+            }
+            .disabled(isWorking)
+            .controlSize(.small)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(.bar)
+        }
+        .confirmationDialog("Enviar fotos deste momento para a Anthropic?", isPresented: $isConfirmingSend) {
+            Button("Enviar") {
+                Task { await curateWithClaude() }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Até \(Self.shortlistLimit) fotos deste momento serão enviadas em tamanho reduzido à API da Anthropic, junto com o lugar, a data e os nomes que você deu às pessoas. O uso é cobrado na sua conta da Anthropic.")
+        }
+        .task(id: moment.id) {
+            hasAPIKey = APIKeyStore.read() != nil
+            if let saved = indexer.store.curation(forMoment: moment.id) {
+                apply(saved)
+            }
+            place = await MomentTitle.place(for: moment, store: indexer.store)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            hasAPIKey = APIKeyStore.read() != nil
+        }
+    }
+
+    private func apply(_ curation: MomentCuration) {
+        self.curation = curation
+        suggestion = curation.picks.map(\.assetID)
+        status = "O Claude escolheu \(curation.picks.count) de \(moment.assetIDs.count) fotos"
+    }
+
+    /// Monta as candidatas com tudo o que o app sabe sobre cada foto.
+    private func candidates() async -> [MomentCurator.Candidate] {
+        let store = indexer.store
+        let ids = moment.assetIDs.filter { scores[$0] != nil }
+
+        // Vetores de aparência: calcula só os que faltam e guarda para a próxima vez.
+        var prints = store.featurePrints(for: ids)
+        let missing = library.assets(withIdentifiers: Set(ids.filter { prints[$0] == nil }))
+        if !missing.isEmpty {
+            status = "Comparando \(missing.count) fotos…"
+            let computed = await MomentCurator.featurePrints(for: missing)
+            store.saveFeaturePrints(computed)
+            prints.merge(computed) { current, _ in current }
+        }
+
+        let dates = Dictionary(uniqueKeysWithValues: library.assets(withIdentifiers: Set(ids)).map {
+            ($0.localIdentifier, $0.creationDate ?? .distantPast)
+        })
+        let peopleByAsset = store.peopleByAsset()
+        let faceCounts = store.faceCounts()
+        return ids.compactMap { id -> MomentCurator.Candidate? in
+            guard let print = prints[id], let score = scores[id], let date = dates[id] else { return nil }
+            return MomentCurator.Candidate(
+                id: id, date: date, score: score,
+                faceCount: faceCounts[id] ?? 0, people: peopleByAsset[id] ?? [], print: print
+            )
+        }
+    }
+
+    private func curateLocally() async {
+        isWorking = true
+        defer { isWorking = false }
+        let candidates = await candidates()
+        let target = MomentCurator.targetSize(for: moment.assetIDs.count)
+        let chosen = await Task.detached(priority: .userInitiated) {
+            MomentCurator.select(candidates, target: target)
+        }.value
+        curation = nil
+        suggestion = chosen
+        status = "\(chosen.count) de \(moment.assetIDs.count) fotos sugeridas"
+    }
+
+    private func curateWithClaude() async {
+        isWorking = true
+        defer { isWorking = false }
+
+        // A seleção local, mais larga, serve de pré-filtro: tira repetições e fotos fracas antes do envio.
+        let candidates = await candidates()
+        let target = MomentCurator.targetSize(for: moment.assetIDs.count)
+        let limit = min(Self.shortlistLimit, max(12, target * 2))
+        let shortlist = await Task.detached(priority: .userInitiated) {
+            MomentCurator.select(candidates, target: limit)
+        }.value
+        let byID = Dictionary(uniqueKeysWithValues: candidates.map { ($0.id, $0) })
+        let assets = Dictionary(uniqueKeysWithValues: library.assets(withIdentifiers: Set(shortlist)).map { ($0.localIdentifier, $0) })
+        let names = Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0.name) })
+
+        status = "Preparando \(shortlist.count) fotos…"
+        var entries: [ClaudeMomentCurator.Entry] = []
+        for id in shortlist {
+            guard let asset = assets[id], let candidate = byID[id],
+                  let jpeg = await ClaudeCritic.jpegData(for: asset, maxDimension: 768) else { continue }
+            entries.append(ClaudeMomentCurator.Entry(
+                assetID: id, jpeg: jpeg, time: candidate.date,
+                people: candidate.people.compactMap { names[$0] }.sorted(), localScore: candidate.score
+            ))
+        }
+
+        status = "O Claude está escolhendo entre \(entries.count) fotos…"
+        do {
+            let context = ClaudeMomentCurator.Context(
+                place: place, dateText: moment.dateText, isTrip: moment.isTrip,
+                totalPhotos: moment.assetIDs.count,
+                minimum: min(entries.count, max(4, target - 3)), maximum: min(entries.count, target + 3)
+            )
+            let result = try await ClaudeMomentCurator.curate(entries, context: context)
+            indexer.store.saveCuration(result, forMoment: moment.id)
+            apply(result)
+            showOnlySuggestion = true
+        } catch {
+            status = error.localizedDescription
+        }
+    }
+}
+
+/// Explica a curadoria do Claude: o resumo do momento e o papel de cada foto.
+private struct CurationReasonsView: View {
+    let curation: MomentCuration
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(curation.title)
+                    .font(.title3.weight(.semibold))
+                Text(curation.summary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Divider()
+                ForEach(Array(curation.picks.enumerated()), id: \.offset) { index, pick in
+                    HStack(alignment: .top, spacing: 10) {
+                        AssetImage(assetID: pick.assetID)
+                            .frame(width: 72, height: 72)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            .overlay(alignment: .topLeading) {
+                                if pick.assetID == curation.coverID {
+                                    Image(systemName: "star.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(.yellow)
+                                        .padding(4)
+                                        .help("Capa sugerida")
+                                }
+                            }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(index + 1)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(pick.reason)
+                                .font(.callout)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+            .padding(16)
+        }
+        .frame(width: 420, height: 460)
+    }
+}

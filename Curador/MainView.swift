@@ -3,6 +3,7 @@ import SwiftUI
 
 enum SidebarItem: Hashable {
     case all
+    case moments
     case unnamed
     case person(Int64)
 }
@@ -65,6 +66,9 @@ struct MainView: View {
                 Label("Todas as fotos", systemImage: "photo.on.rectangle")
                     .tag(SidebarItem.all)
 
+                Label("Momentos", systemImage: "calendar.day.timeline.left")
+                    .tag(SidebarItem.moments)
+
                 Section("Pessoas") {
                     ForEach(people) { person in
                         PersonRow(person: person)
@@ -92,6 +96,8 @@ struct MainView: View {
         } detail: {
             if selection.contains(.unnamed) {
                 UnnamedFacesView(people: people)
+            } else if selection.contains(.moments) {
+                MomentsView(scores: scores, people: people)
             } else {
                 PhotoGridView(source: source, scores: scores)
                     .safeAreaInset(edge: .top, spacing: 0) { filterBar }

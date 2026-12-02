@@ -35,7 +35,7 @@ struct PhotoCritique: Codable, Equatable {
 enum ClaudeError: LocalizedError {
     case missingKey
     case imageUnavailable
-    case refused
+    case refused(category: String?)
     case http(status: Int, message: String)
     case badResponse
 
@@ -43,7 +43,8 @@ enum ClaudeError: LocalizedError {
         switch self {
         case .missingKey: "Adicione sua chave da API da Anthropic nos Ajustes do Curador."
         case .imageUnavailable: "Não foi possível preparar a foto para envio."
-        case .refused: "O Claude não pôde avaliar esta foto."
+        case .refused(let category):
+            "O Claude recusou este pedido" + (category.map { " (categoria: \($0))" } ?? "") + ". Tente de novo."
         case .http(let status, let message):
             switch status {
             case 401: "A chave da API não foi aceita. Confira a chave nos Ajustes."
@@ -51,7 +52,7 @@ enum ClaudeError: LocalizedError {
             case 500...: "O serviço da Anthropic está indisponível no momento. Tente de novo em instantes."
             default: "Erro da API (\(status)): \(message)"
             }
-        case .badResponse: "A resposta do Claude veio em um formato inesperado."
+        case .badResponse: "A resposta do Claude veio em um formato inesperado. Tente de novo."
         }
     }
 }
@@ -88,12 +89,73 @@ enum APIKeyStore {
     }
 }
 
+/// Chamada à API de mensagens da Anthropic com saída estruturada (JSON que segue um esquema).
+enum ClaudeAPI {
+    static let model = "claude-opus-5-5"
+    private static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
+
+    static func image(_ jpeg: Data) -> [String: Any] {
+        ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]]
+    }
+
+    /// Envia um pedido e devolve o JSON da resposta, já validado pelo esquema no servidor.
+    static func complete(system: String, content: [[String: Any]], schema: [String: Any], apiKey: String) async throws -> Data {
+        let body: [String: Any] = [
+            "model": model,
+            "max_tokens": 16000,
+            "system": system,
+            "output_config": [
+                "effort": "medium",
+                "format": ["type": "json_schema", "schema": schema],
+            ],
+            // Se o modelo principal recusar por política, a API tenta de novo em um modelo alternativo.
+            "fallbacks": "default",
+            "messages": [["role": "user", "content": content]],
+        ]
+
+        var request = URLRequest(url: endpoint)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 300
+        request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+        request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
+        request.setValue("application/json", forHTTPHeaderField: "content-type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        guard let http = response as? HTTPURLResponse else { throw ClaudeError.badResponse }
+        guard http.statusCode == 200 else {
+            let message = (object?["error"] as? [String: Any])?["message"] as? String ?? ""
+            throw ClaudeError.http(status: http.statusCode, message: message)
+        }
+        guard let object else { throw ClaudeError.badResponse }
+        if object["stop_reason"] as? String == "refusal" {
+            let details = object["stop_details"] as? [String: Any]
+            let category = details?["category"] as? String
+            Diagnostics.log("recusa do Claude: modelo=\(object["model"] as? String ?? "?") categoria=\(category ?? "nenhuma") explicacao=\(details?["explanation"] as? String ?? "-")")
+            throw ClaudeError.refused(category: category)
+        }
+        if let stop = object["stop_reason"] as? String, stop != "end_turn" {
+            Diagnostics.log("resposta do Claude terminou com stop_reason=\(stop)")
+        }
+
+        // O raciocínio vem em blocos próprios. Pode haver mais de um bloco de texto; vale o que for JSON.
+        let blocks = object["content"] as? [[String: Any]] ?? []
+        let texts = blocks.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }
+        guard let text = texts.last(where: { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) != nil }) else {
+            Diagnostics.log("resposta sem JSON: stop_reason=\(object["stop_reason"] as? String ?? "?") blocos=\(blocks.compactMap { $0["type"] as? String }) texto=\(texts.joined(separator: " | ").prefix(600))")
+            throw ClaudeError.badResponse
+        }
+        Diagnostics.log("resposta do Claude (\(object["model"] as? String ?? "?"), \(text.count) caracteres)")
+        return Data(text.utf8)
+    }
+}
+
 /// Pede ao Claude uma crítica da foto, com saída estruturada.
 /// Só uma cópia reduzida da imagem sai do Mac, e apenas quando o usuário pede.
 enum ClaudeCritic {
-    static let model = "claude-opus-5-5"
-    private static let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
-    private static let maxDimension: CGFloat = 1568
+    static let model = ClaudeAPI.model
 
     private static let systemPrompt = """
     Você é um crítico de fotografia avaliando fotos pessoais e de família para ajudar a escolher as melhores \
@@ -148,48 +210,12 @@ enum ClaudeCritic {
     }
 
     static func critique(jpeg: Data, apiKey: String) async throws -> PhotoCritique {
-        let body: [String: Any] = [
-            "model": model,
-            "max_tokens": 16000,
-            "system": systemPrompt,
-            "output_config": [
-                "effort": "medium",
-                "format": ["type": "json_schema", "schema": schema],
-            ],
-            // Se o modelo principal recusar por política, a API tenta de novo em um modelo alternativo.
-            "fallbacks": "default",
-            "messages": [[
-                "role": "user",
-                "content": [
-                    ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]],
-                    ["type": "text", "text": "Avalie esta foto."],
-                ],
-            ]],
-        ]
-
-        var request = URLRequest(url: endpoint)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 180
-        request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
-        request.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
-        request.setValue("application/json", forHTTPHeaderField: "content-type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        guard let http = response as? HTTPURLResponse else { throw ClaudeError.badResponse }
-        guard http.statusCode == 200 else {
-            let message = (object?["error"] as? [String: Any])?["message"] as? String ?? ""
-            throw ClaudeError.http(status: http.statusCode, message: message)
-        }
-        guard let object else { throw ClaudeError.badResponse }
-        if object["stop_reason"] as? String == "refusal" { throw ClaudeError.refused }
-
-        // O raciocínio vem em blocos próprios; o JSON está no primeiro bloco de texto.
-        let blocks = object["content"] as? [[String: Any]] ?? []
-        guard let text = blocks.first(where: { $0["type"] as? String == "text" })?["text"] as? String,
-              var critique = try? JSONDecoder().decode(PhotoCritique.self, from: Data(text.utf8)) else {
+        let text = try await ClaudeAPI.complete(
+            system: systemPrompt,
+            content: [ClaudeAPI.image(jpeg), ["type": "text", "text": "Avalie esta foto."]],
+            schema: schema, apiKey: apiKey
+        )
+        guard var critique = try? JSONDecoder().decode(PhotoCritique.self, from: text) else {
             throw ClaudeError.badResponse
         }
         // O esquema não aceita limites numéricos; garante a faixa aqui.
@@ -202,7 +228,7 @@ enum ClaudeCritic {
     }
 
     /// Cópia reduzida da foto em JPEG, para envio.
-    static func jpegData(for asset: PHAsset) async -> Data? {
+    static func jpegData(for asset: PHAsset, maxDimension: CGFloat = 1568) async -> Data? {
         let options = PHImageRequestOptions()
         options.deliveryMode = .highQualityFormat
         options.isNetworkAccessAllowed = true

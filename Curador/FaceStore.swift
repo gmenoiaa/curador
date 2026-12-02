@@ -65,6 +65,9 @@ final class FaceStore: @unchecked Sendable {
         CREATE INDEX IF NOT EXISTS faces_asset ON faces (asset_id);
         CREATE INDEX IF NOT EXISTS clusters_person ON clusters (person_id);
         CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+        CREATE TABLE IF NOT EXISTS places (key TEXT PRIMARY KEY, name TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS prints (asset_id TEXT PRIMARY KEY, vector BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS curations (moment_id TEXT PRIMARY KEY, json BLOB NOT NULL, created REAL);
         CREATE TABLE IF NOT EXISTS critiques (asset_id TEXT PRIMARY KEY, json BLOB NOT NULL, model TEXT, created REAL);
         """)
         // Versões antigas da tabela de notas não guardavam as medidas brutas.
@@ -234,7 +237,77 @@ final class FaceStore: @unchecked Sendable {
         }.first
     }
 
+    // MARK: - Momentos
+
+    /// Fotos marcadas como de registro (capturas de tela, documentos…).
+    func utilityAssetIDs() -> Set<String> {
+        Set(query("SELECT asset_id FROM scores WHERE utility = 1") { Self.text($0, 0) })
+    }
+
+    /// Pessoas nomeadas que aparecem em cada foto.
+    func peopleByAsset() -> [String: Set<Int64>] {
+        var map: [String: Set<Int64>] = [:]
+        _ = query("""
+        SELECT DISTINCT f.asset_id, c.person_id FROM faces f
+        JOIN clusters c ON c.id = f.cluster_id WHERE c.person_id IS NOT NULL
+        """) {
+            map[Self.text($0, 0), default: []].insert(sqlite3_column_int64($0, 1))
+        }
+        return map
+    }
+
+    /// Quantos rostos cada foto tem.
+    func faceCounts() -> [String: Int] {
+        var map: [String: Int] = [:]
+        _ = query("SELECT local_id, face_count FROM assets WHERE face_count > 0") {
+            map[Self.text($0, 0)] = Int(sqlite3_column_int64($0, 1))
+        }
+        return map
+    }
+
+    func placeName(forKey key: String) -> String? {
+        query("SELECT name FROM places WHERE key = ?", [key]) { Self.text($0, 0) }.first
+    }
+
+    func savePlaceName(_ name: String, forKey key: String) {
+        run("INSERT OR REPLACE INTO places (key, name) VALUES (?, ?)", [key, name])
+    }
+
+    /// Vetores de aparência já calculados para estas fotos.
+    func featurePrints(for assetIDs: [String]) -> [String: [Float]] {
+        var map: [String: [Float]] = [:]
+        for chunk in stride(from: 0, to: assetIDs.count, by: 500).map({ Array(assetIDs[$0..<min($0 + 500, assetIDs.count)]) }) {
+            let marks = chunk.map { _ in "?" }.joined(separator: ",")
+            _ = query("SELECT asset_id, vector FROM prints WHERE asset_id IN (\(marks))", chunk) {
+                map[Self.text($0, 0)] = Self.floats($0, 1)
+            }
+        }
+        return map
+    }
+
+    func saveFeaturePrints(_ prints: [String: [Float]]) {
+        transaction {
+            for (id, vector) in prints {
+                run("INSERT OR REPLACE INTO prints (asset_id, vector) VALUES (?, ?)", [id, Self.data(vector)])
+            }
+        }
+    }
+
     // MARK: - Críticas do Claude
+
+    func saveCuration(_ curation: MomentCuration, forMoment id: String) {
+        guard let data = try? JSONEncoder().encode(curation) else { return }
+        run("INSERT OR REPLACE INTO curations (moment_id, json, created) VALUES (?,?,?)",
+            [id, data, Date().timeIntervalSince1970])
+    }
+
+    func curation(forMoment id: String) -> MomentCuration? {
+        query("SELECT json FROM curations WHERE moment_id = ?", [id]) { statement -> MomentCuration? in
+            let bytes = Int(sqlite3_column_bytes(statement, 0))
+            guard bytes > 0, let pointer = sqlite3_column_blob(statement, 0) else { return nil }
+            return try? JSONDecoder().decode(MomentCuration.self, from: Data(bytes: pointer, count: bytes))
+        }.first ?? nil
+    }
 
     func saveCritique(_ critique: PhotoCritique, for assetID: String, model: String) {
         guard let data = try? JSONEncoder().encode(critique) else { return }

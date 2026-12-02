@@ -6,6 +6,11 @@ struct PhotoGridView: View {
 
     let source: PhotoSource
     let scores: [String: Float]
+    var title = "Curador"
+    /// Nome que já vem preenchido ao criar um álbum.
+    var suggestedAlbumName = ""
+    /// Quando muda, substitui a seleção (ex.: a seleção sugerida de um momento).
+    var preselection: Set<String>?
 
     @State private var selection: Set<String> = []
     @State private var isNamingAlbum = false
@@ -42,7 +47,10 @@ struct PhotoGridView: View {
                 ContentUnavailableView("Nenhuma foto encontrada", systemImage: "photo")
             }
         }
-        .navigationTitle("Curador")
+        .onChange(of: preselection) { _, new in
+            if let new { selection = new }
+        }
+        .navigationTitle(title)
         .navigationSubtitle(subtitle(total: count))
         .toolbar {
             ToolbarItemGroup {
@@ -60,7 +68,7 @@ struct PhotoGridView: View {
                 .help("Limpar seleção")
 
                 Button("Criar álbum", systemImage: "rectangle.stack.badge.plus") {
-                    albumName = ""
+                    albumName = suggestedAlbumName
                     isNamingAlbum = true
                 }
                 .disabled(selection.isEmpty)
