@@ -20,6 +20,8 @@ struct Adjustments: Codable, Equatable {
     var sharpness = 0.0
     /// De 0 a 1: escurece os cantos.
     var vignette = 0.0
+    /// De 0 a 1: clareia só as regiões escuras (pessoas contra a luz, palco), sem estourar o fundo.
+    var fill = 0.0
 
     var isNeutral: Bool { self == Adjustments() }
 
@@ -36,6 +38,7 @@ struct Adjustments: Codable, Equatable {
         Parameter(id: "contrast", label: "Contraste", keyPath: \.contrast, range: -1...1),
         Parameter(id: "highlights", label: "Realces", keyPath: \.highlights, range: -1...0),
         Parameter(id: "shadows", label: "Sombras", keyPath: \.shadows, range: -1...1),
+        Parameter(id: "fill", label: "Clarear escuros", keyPath: \.fill, range: 0...1),
         Parameter(id: "saturation", label: "Saturação", keyPath: \.saturation, range: -1...1),
         Parameter(id: "vibrance", label: "Vibração", keyPath: \.vibrance, range: -1...1),
         Parameter(id: "temperature", label: "Temperatura", keyPath: \.temperature, range: -1...1),
@@ -86,6 +89,21 @@ struct Adjustments: Codable, Equatable {
         }
         if exposure != 0 {
             filter("CIExposureAdjust", [kCIInputEVKey: exposure * 2])
+        }
+        if fill > 0 {
+            // Luz de preenchimento: uma cópia clareada entra só onde a imagem é escura. A máscara é a
+            // luminância borrada e invertida, para a transição entre claro e escuro não criar contornos.
+            // Conferido numa foto de palco: clareia os rostos mais que o ajuste de sombras, sem lavar o fundo.
+            let gray = output.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
+            let mask = gray.clampedToExtent()
+                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(extent.width, extent.height) / 60])
+                .applyingFilter("CIColorInvert")
+                .applyingFilter("CIGammaAdjust", parameters: ["inputPower": 2.0])
+                .cropped(to: extent)
+            let bright = output.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: fill * 3])
+            output = bright.applyingFilter("CIBlendWithMask", parameters: [
+                kCIInputBackgroundImageKey: output, kCIInputMaskImageKey: mask,
+            ]).cropped(to: extent)
         }
         if highlights != 0 || shadows != 0 {
             filter("CIHighlightShadowAdjust", [

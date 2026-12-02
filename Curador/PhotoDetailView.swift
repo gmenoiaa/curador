@@ -219,6 +219,14 @@ struct PhotoDetailView: View {
 
             if let enhancer {
                 Toggle("Luz e cor", isOn: $options.light)
+                Toggle("Clarear áreas escuras", isOn: Binding(
+                    get: { options.adjustments.fill > 0 },
+                    set: { isOn in
+                        options.adjustments.fill = isOn ? 0.7 : 0
+                        showEnhanced = true
+                    }
+                ))
+                .help("Para fotos contra a luz ou de palco: clareia as pessoas e as regiões escuras sem estourar o fundo. A intensidade fica em “Clarear escuros”, nos ajustes abaixo.")
                 Toggle(levelLabel(enhancer), isOn: $options.level)
                     .disabled(enhancer.tiltDegrees == nil)
                     .help("Confira no antes e depois: a detecção de inclinação pode errar, principalmente em ambientes internos")
