@@ -394,6 +394,34 @@ struct MomentDetailView: View {
     @State private var scenes: [MomentCurator.Scene]?
     /// A foto escolhida de cada cena, quando o usuário troca a sugerida.
     @State private var sceneChoices: [Int: String] = [:]
+    /// Pessoas com nome que aparecem neste momento, da mais para a menos frequente.
+    @State private var momentPeople: [PersonCount] = []
+    /// Pessoas em que a seleção deve se concentrar (vazio = todas).
+    @State private var focus: Set<Int64> = []
+
+    private struct PersonCount: Identifiable {
+        let person: Person
+        let count: Int
+        var id: Int64 { person.id }
+    }
+
+    private var focusNames: [String] {
+        momentPeople.filter { focus.contains($0.id) }.map(\.person.name)
+    }
+
+    private var focusLabel: String {
+        let names = focusNames
+        switch names.count {
+        case 0: return "Todas as pessoas"
+        case 1, 2: return names.joined(separator: " e ")
+        default: return "\(names.count) pessoas"
+        }
+    }
+
+    /// Com pessoas escolhidas, só entram as fotos em que pelo menos uma delas aparece.
+    private func focused(_ candidates: [MomentCurator.Candidate]) -> [MomentCurator.Candidate] {
+        focus.isEmpty ? candidates : candidates.filter { !$0.people.isDisjoint(with: focus) }
+    }
 
     /// Quantas candidatas, no máximo, vão para o Claude.
     private static let shortlistLimit = 30
@@ -477,6 +505,26 @@ struct MomentDetailView: View {
                         .disabled(scenes == nil)
                         .help("Seleciona a foto destacada de cada cena, pronta para virar álbum")
                 } else {
+                if !momentPeople.isEmpty {
+                    Menu {
+                        Button("Todas as pessoas") { focus.removeAll() }
+                            .disabled(focus.isEmpty)
+                        Divider()
+                        ForEach(momentPeople) { entry in
+                            Toggle("\(entry.person.name) (\(entry.count))", isOn: Binding(
+                                get: { focus.contains(entry.id) },
+                                set: { isOn in
+                                    if isOn { focus.insert(entry.id) } else { focus.remove(entry.id) }
+                                }
+                            ))
+                        }
+                    } label: {
+                        Label(focusLabel, systemImage: focus.isEmpty ? "person.2" : "person.2.fill")
+                    }
+                    .fixedSize()
+                    .help("Escolha as pessoas em que a seleção deve se concentrar. Com pessoas escolhidas, “Sugerir seleção” e a curadoria do Claude só usam as fotos em que elas aparecem.")
+                }
+
                 Button(suggestion == nil ? "Sugerir seleção" : "Sugerir de novo") {
                     Task { await curateLocally() }
                 }
@@ -585,6 +633,7 @@ struct MomentDetailView: View {
             if let saved = indexer.store.curation(forMoment: moment.id) {
                 apply(saved)
             }
+            loadMomentPeople()
             place = await MomentTitle.place(for: moment, store: indexer.store)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
@@ -594,6 +643,24 @@ struct MomentDetailView: View {
         .task(id: showScenes) {
             if showScenes { await loadScenes() }
         }
+    }
+
+    /// Conta em quantas fotos do momento cada pessoa com nome aparece.
+    private func loadMomentPeople() {
+        let peopleByAsset = indexer.store.peopleByAsset()
+        var counts: [Int64: Int] = [:]
+        for id in moment.assetIDs {
+            for person in peopleByAsset[id] ?? [] { counts[person, default: 0] += 1 }
+        }
+        momentPeople = people
+            .compactMap { person in counts[person.id].map { PersonCount(person: person, count: $0) } }
+            .sorted { ($0.count, $1.person.name) > ($1.count, $0.person.name) }
+        focus.formIntersection(counts.keys)
+    }
+
+    /// Avisa quando nenhuma foto do momento tem as pessoas escolhidas.
+    private func reportEmptyFocus() {
+        status = "Nenhuma foto analisada com \(focusNames.joined(separator: ", "))"
     }
 
     /// Agrupa o momento em cenas na primeira vez que a visão é aberta.
@@ -694,14 +761,17 @@ struct MomentDetailView: View {
     private func curateLocally() async {
         isWorking = true
         defer { isWorking = false }
-        let candidates = await candidates()
-        let target = MomentCurator.targetSize(for: moment.assetIDs.count)
+        let candidates = focused(await candidates())
+        guard !candidates.isEmpty else { return reportEmptyFocus() }
+        let target = MomentCurator.targetSize(for: focus.isEmpty ? moment.assetIDs.count : candidates.count)
         let chosen = await Task.detached(priority: .userInitiated) {
             MomentCurator.select(candidates, target: target)
         }.value
         curation = nil
         suggestion = chosen
-        status = "\(chosen.count) de \(moment.assetIDs.count) fotos sugeridas"
+        status = focus.isEmpty
+            ? "\(chosen.count) de \(moment.assetIDs.count) fotos sugeridas"
+            : "\(chosen.count) de \(candidates.count) fotos com \(focusNames.joined(separator: ", "))"
     }
 
     private func curateWithClaude() async {
@@ -711,8 +781,9 @@ struct MomentDetailView: View {
         indexer.store.saveMomentNote(occasion.trimmingCharacters(in: .whitespaces), for: moment.id)
 
         // A seleção local, mais larga, serve de pré-filtro: tira repetições e fotos fracas antes do envio.
-        let candidates = await candidates()
-        let target = MomentCurator.targetSize(for: moment.assetIDs.count)
+        let candidates = focused(await candidates())
+        guard !candidates.isEmpty else { return reportEmptyFocus() }
+        let target = MomentCurator.targetSize(for: focus.isEmpty ? moment.assetIDs.count : candidates.count)
         let limit = min(Self.shortlistLimit, max(12, target * 2))
         let shortlist = await Task.detached(priority: .userInitiated) {
             MomentCurator.select(candidates, target: limit)
@@ -737,12 +808,16 @@ struct MomentDetailView: View {
             let context = ClaudeMomentCurator.Context(
                 place: place, dateText: moment.dateText, isTrip: moment.isTrip,
                 occasion: occasion.trimmingCharacters(in: .whitespaces),
+                focus: focusNames,
                 totalPhotos: moment.assetIDs.count,
                 minimum: min(entries.count, max(4, target - 3)), maximum: min(entries.count, target + 3)
             )
             let result = try await ClaudeMomentCurator.curate(entries, context: context)
             indexer.store.saveCuration(result, forMoment: moment.id)
             apply(result)
+            if !focus.isEmpty {
+                status = "O Claude escolheu \(result.picks.count) fotos com \(focusNames.joined(separator: ", "))"
+            }
             showOnlySuggestion = true
         } catch {
             status = nil

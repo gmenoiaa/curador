@@ -47,6 +47,8 @@ enum ClaudeMomentCurator {
         let isTrip: Bool
         /// O que o dono escreveu sobre a ocasião, se escreveu.
         var occasion = ""
+        /// Pessoas em que o dono quer o álbum centrado (vazio = todas).
+        var focus: [String] = []
         let totalPhotos: Int
         let minimum: Int
         let maximum: Int
@@ -129,6 +131,11 @@ enum ClaudeMomentCurator {
         if context.isTrip { intro += " É uma viagem de vários dias." }
         if !context.occasion.isEmpty { intro += " Ocasião, nas palavras do dono: “\(context.occasion)”." }
         intro += " O momento tem \(context.totalPhotos) fotos no total; abaixo estão \(entries.count) candidatas."
+        if !context.focus.isEmpty {
+            intro += " O dono quer este álbum centrado em: \(context.focus.joined(separator: ", "))."
+                + " Todas as candidatas têm pelo menos uma dessas pessoas; conte a história do momento do ponto de vista"
+                + " delas e dê espaço a cada uma. As outras pessoas podem aparecer, mas não precisam de cobertura."
+        }
         intro += " Escolha entre \(context.minimum) e \(context.maximum) fotos."
 
         var content: [[String: Any]] = [["type": "text", "text": intro]]
