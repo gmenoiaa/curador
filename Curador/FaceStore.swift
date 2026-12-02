@@ -68,6 +68,7 @@ final class FaceStore: @unchecked Sendable {
         CREATE TABLE IF NOT EXISTS places (key TEXT PRIMARY KEY, name TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS prints (asset_id TEXT PRIMARY KEY, vector BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS curations (moment_id TEXT PRIMARY KEY, json BLOB NOT NULL, created REAL);
+        CREATE TABLE IF NOT EXISTS moment_links (id INTEGER PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS moment_notes (moment_id TEXT PRIMARY KEY, note TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS critiques (asset_id TEXT PRIMARY KEY, json BLOB NOT NULL, model TEXT, created REAL);
         """)
@@ -306,6 +307,25 @@ final class FaceStore: @unchecked Sendable {
             scores[Self.text(statement, 0)] = Float(critique.overall)
         }
         return scores
+    }
+
+    /// Junções manuais: cada par liga os momentos que contêm essas duas fotos.
+    func momentLinks() -> [(id: Int64, a: String, b: String)] {
+        query("SELECT id, a, b FROM moment_links") {
+            (sqlite3_column_int64($0, 0), Self.text($0, 1), Self.text($0, 2))
+        }
+    }
+
+    func addMomentLinks(_ pairs: [(String, String)]) {
+        transaction {
+            for (a, b) in pairs { run("INSERT INTO moment_links (a, b) VALUES (?, ?)", [a, b]) }
+        }
+    }
+
+    func deleteMomentLinks(_ ids: [Int64]) {
+        transaction {
+            for id in ids { run("DELETE FROM moment_links WHERE id = ?", [id]) }
+        }
     }
 
     /// O que o dono escreveu sobre a ocasião de um momento.

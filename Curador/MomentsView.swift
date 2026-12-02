@@ -42,6 +42,9 @@ struct MomentsView: View {
     let people: [Person]
 
     @State private var moments: [Moment]?
+    /// Modo de juntar: os cartões viram selecionáveis em vez de abrir o momento.
+    @State private var isMerging = false
+    @State private var picked: Set<String> = []
 
     private let columns = [GridItem(.adaptive(minimum: 230, maximum: 320), spacing: 16, alignment: .top)]
 
@@ -50,10 +53,19 @@ struct MomentsView: View {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 20) {
                     ForEach(moments ?? []) { moment in
-                        NavigationLink(value: moment) {
-                            MomentCard(moment: moment, people: people)
+                        if isMerging {
+                            Button {
+                                if picked.contains(moment.id) { picked.remove(moment.id) } else { picked.insert(moment.id) }
+                            } label: {
+                                MomentCard(moment: moment, people: people, isPicked: picked.contains(moment.id))
+                            }
+                            .buttonStyle(.plain)
+                        } else {
+                            NavigationLink(value: moment) {
+                                MomentCard(moment: moment, people: people)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
                 .padding(16)
@@ -70,7 +82,26 @@ struct MomentsView: View {
                 }
             }
             .navigationTitle("Momentos")
-            .navigationSubtitle(moments.map { "\($0.count) momentos" } ?? "")
+            .navigationSubtitle(isMerging ? "\(picked.count) selecionados" : (moments.map { "\($0.count) momentos" } ?? ""))
+            .toolbar {
+                ToolbarItemGroup {
+                    if isMerging {
+                        Button("Separar") { splitPicked() }
+                            .disabled(!canSplit)
+                            .help("Desfaz a junção do momento selecionado")
+                        Button("Juntar selecionados") { mergePicked() }
+                            .disabled(picked.count < 2)
+                            .help("Transforma os momentos selecionados em um só")
+                        Button("Cancelar") {
+                            isMerging = false
+                            picked.removeAll()
+                        }
+                    } else {
+                        Button("Juntar momentos…") { isMerging = true }
+                            .help("Escolha dois ou mais momentos para virar um só, ou separe um que você juntou")
+                    }
+                }
+            }
             .navigationDestination(for: Moment.self) { moment in
                 MomentDetailView(moment: moment, scores: scores, people: people)
             }
@@ -82,10 +113,41 @@ struct MomentsView: View {
             moments = await Task.detached(priority: .userInitiated) {
                 MomentBuilder.build(
                     photos: photos, scores: scores,
-                    excluded: store.utilityAssetIDs(), peopleByAsset: store.peopleByAsset()
+                    excluded: store.utilityAssetIDs(), peopleByAsset: store.peopleByAsset(),
+                    links: store.momentLinks().map { ($0.a, $0.b) }
                 )
             }.value
         }
+    }
+}
+
+extension MomentsView {
+    /// Só dá para separar um momento que foi juntado à mão.
+    fileprivate var canSplit: Bool {
+        guard picked.count == 1, let moment = moments?.first(where: { picked.contains($0.id) }) else { return false }
+        return moment.mergedParts > 1
+    }
+
+    /// Liga os momentos escolhidos ao mais antigo deles. O momento é identificado pela sua primeira foto.
+    fileprivate func mergePicked() {
+        let chosen = (moments ?? []).filter { picked.contains($0.id) }.sorted { $0.start < $1.start }
+        guard let first = chosen.first, chosen.count > 1 else { return }
+        indexer.store.addMomentLinks(chosen.dropFirst().map { (first.id, $0.id) })
+        finishMerging()
+    }
+
+    fileprivate func splitPicked() {
+        guard let moment = moments?.first(where: { picked.contains($0.id) }) else { return }
+        let members = Set(moment.assetIDs)
+        let links = indexer.store.momentLinks().filter { members.contains($0.a) || members.contains($0.b) }
+        indexer.store.deleteMomentLinks(links.map(\.id))
+        finishMerging()
+    }
+
+    private func finishMerging() {
+        isMerging = false
+        picked.removeAll()
+        indexer.touch()
     }
 }
 
@@ -109,6 +171,7 @@ private struct MomentCard: View {
 
     let moment: Moment
     let people: [Person]
+    var isPicked = false
 
     @State private var place: String?
 
@@ -117,6 +180,32 @@ private struct MomentCard: View {
             AssetImage(assetID: moment.coverID)
                 .aspectRatio(1.5, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay {
+                    if isPicked {
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(Color.accentColor, lineWidth: 4)
+                    }
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    if isPicked {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title)
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.white, Color.accentColor)
+                            .padding(8)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if moment.mergedParts > 1 {
+                        Label("\(moment.mergedParts) juntados", systemImage: "arrow.triangle.merge")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(.black.opacity(0.65), in: Capsule())
+                            .foregroundStyle(.white)
+                            .padding(8)
+                    }
+                }
                 .overlay(alignment: .topLeading) {
                     if moment.isTrip {
                         Label("Viagem", systemImage: "airplane")
@@ -132,7 +221,8 @@ private struct MomentCard: View {
             Text(place ?? moment.dateText)
                 .font(.headline)
                 .lineLimit(1)
-            Text(place == nil ? "\(moment.assetIDs.count) fotos" : "\(moment.dateText) · \(moment.assetIDs.count) fotos")
+            // A contagem vem primeiro: um intervalo de datas longo não a empurra para fora do cartão.
+            Text(place == nil ? "\(moment.assetIDs.count) fotos" : "\(moment.assetIDs.count) fotos · \(moment.dateText)")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)

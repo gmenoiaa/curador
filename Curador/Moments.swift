@@ -16,6 +16,8 @@ struct Moment: Identifiable, Hashable {
     let coverID: String
     /// Pessoas nomeadas, da mais para a menos frequente.
     let peopleIDs: [Int64]
+    /// Quantos momentos foram juntados à mão para formar este (1 = nenhum).
+    var mergedParts = 1
 
     static func == (lhs: Moment, rhs: Moment) -> Bool { lhs.id == rhs.id && lhs.assetIDs.count == rhs.assetIDs.count }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
@@ -44,7 +46,8 @@ enum MomentBuilder {
         photos: PHFetchResult<PHAsset>,
         scores: [String: Float],
         excluded: Set<String>,
-        peopleByAsset: [String: Set<Int64>]
+        peopleByAsset: [String: Set<Int64>],
+        links: [(String, String)] = []
     ) -> [Moment] {
         var stubs: [Stub] = []
         stubs.reserveCapacity(photos.count)
@@ -77,6 +80,8 @@ enum MomentBuilder {
             var center: (Double, Double)?
             var away: Bool
             var parts = 1
+            /// Momentos juntados à mão.
+            var merged = 1
         }
         var groups: [Group] = []
         for event in events {
@@ -94,7 +99,48 @@ enum MomentBuilder {
             }
         }
 
-        // 3. Só momentos com fotos suficientes para render um álbum.
+        // 3. Junções manuais: cada par liga os grupos que contêm as duas fotos.
+        if !links.isEmpty {
+            var groupOf: [String: Int] = [:]
+            for (index, group) in groups.enumerated() {
+                for stub in group.stubs { groupOf[stub.id] = index }
+            }
+            var parent = Array(groups.indices)
+            func root(_ index: Int) -> Int {
+                var current = index
+                while parent[current] != current { current = parent[current] }
+                return current
+            }
+            for (a, b) in links {
+                guard let first = groupOf[a], let second = groupOf[b] else { continue }
+                let (rootA, rootB) = (root(first), root(second))
+                if rootA != rootB { parent[max(rootA, rootB)] = min(rootA, rootB) }
+            }
+            var united: [Int: Group] = [:]
+            var order: [Int] = []
+            for (index, group) in groups.enumerated() {
+                let key = root(index)
+                if var existing = united[key] {
+                    existing.stubs.append(contentsOf: group.stubs)
+                    existing.away = existing.away || group.away
+                    existing.merged += 1
+                    united[key] = existing
+                } else {
+                    united[key] = group
+                    order.append(key)
+                }
+            }
+            groups = order.compactMap { key in
+                guard var group = united[key] else { return nil }
+                if group.merged > 1 {
+                    group.stubs.sort { $0.date < $1.date }
+                    group.center = centroid(group.stubs)
+                }
+                return group
+            }
+        }
+
+        // 4. Só momentos com fotos suficientes para render um álbum.
         var moments: [Moment] = []
         for group in groups where group.stubs.count >= minimumPhotos {
             guard let first = group.stubs.first, let last = group.stubs.last else { continue }
@@ -109,7 +155,7 @@ enum MomentBuilder {
                 id: first.id, assetIDs: ids, start: first.date, end: last.date,
                 latitude: group.center?.0, longitude: group.center?.1,
                 isTrip: group.away && last.date.timeIntervalSince(first.date) > 20 * 3600,
-                coverID: cover, peopleIDs: Array(people)
+                coverID: cover, peopleIDs: Array(people), mergedParts: group.merged
             ))
         }
         return moments.sorted { $0.start > $1.start }
