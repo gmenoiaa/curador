@@ -69,6 +69,7 @@ final class FaceStore: @unchecked Sendable {
         CREATE TABLE IF NOT EXISTS prints (asset_id TEXT PRIMARY KEY, vector BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS curations (moment_id TEXT PRIMARY KEY, json BLOB NOT NULL, created REAL);
         CREATE TABLE IF NOT EXISTS moment_links (id INTEGER PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS moment_titles (moment_id TEXT PRIMARY KEY, title TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS moment_notes (moment_id TEXT PRIMARY KEY, note TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS critiques (asset_id TEXT PRIMARY KEY, json BLOB NOT NULL, model TEXT, created REAL);
         """)
@@ -325,6 +326,21 @@ final class FaceStore: @unchecked Sendable {
     func deleteMomentLinks(_ ids: [Int64]) {
         transaction {
             for id in ids { run("DELETE FROM moment_links WHERE id = ?", [id]) }
+        }
+    }
+
+    /// Títulos dados aos momentos (digitados ou sugeridos pelo Claude).
+    func momentTitles() -> [String: String] {
+        var titles: [String: String] = [:]
+        _ = query("SELECT moment_id, title FROM moment_titles") { titles[Self.text($0, 0)] = Self.text($0, 1) }
+        return titles
+    }
+
+    func saveMomentTitle(_ title: String, for id: String) {
+        if title.isEmpty {
+            run("DELETE FROM moment_titles WHERE moment_id = ?", [id])
+        } else {
+            run("INSERT OR REPLACE INTO moment_titles (moment_id, title) VALUES (?, ?)", [id, title])
         }
     }
 

@@ -45,6 +45,14 @@ struct MomentsView: View {
     /// Modo de juntar: os cartões viram selecionáveis em vez de abrir o momento.
     @State private var isMerging = false
     @State private var picked: Set<String> = []
+    @State private var titles: [String: String] = [:]
+    @State private var isConfirmingTitles = false
+    @State private var titleProgress: String?
+    @State private var titleError: String?
+    @AppStorage("confirmBeforeSending") private var confirmBeforeSending = true
+
+    /// Quantos momentos recebem título por vez na sugestão em lote.
+    private static let titleBatch = 20
 
     private let columns = [GridItem(.adaptive(minimum: 230, maximum: 320), spacing: 16, alignment: .top)]
 
@@ -57,12 +65,12 @@ struct MomentsView: View {
                             Button {
                                 if picked.contains(moment.id) { picked.remove(moment.id) } else { picked.insert(moment.id) }
                             } label: {
-                                MomentCard(moment: moment, people: people, isPicked: picked.contains(moment.id))
+                                MomentCard(moment: moment, people: people, title: titles[moment.id], isPicked: picked.contains(moment.id))
                             }
                             .buttonStyle(.plain)
                         } else {
                             NavigationLink(value: moment) {
-                                MomentCard(moment: moment, people: people)
+                                MomentCard(moment: moment, people: people, title: titles[moment.id])
                             }
                             .buttonStyle(.plain)
                         }
@@ -82,7 +90,7 @@ struct MomentsView: View {
                 }
             }
             .navigationTitle("Momentos")
-            .navigationSubtitle(isMerging ? "\(picked.count) selecionados" : (moments.map { "\($0.count) momentos" } ?? ""))
+            .navigationSubtitle(titleProgress ?? (isMerging ? "\(picked.count) selecionados" : (moments.map { "\($0.count) momentos" } ?? "")))
             .toolbar {
                 ToolbarItemGroup {
                     if isMerging {
@@ -97,6 +105,15 @@ struct MomentsView: View {
                             picked.removeAll()
                         }
                     } else {
+                        Button("Sugerir títulos…") {
+                            if confirmBeforeSending {
+                                isConfirmingTitles = true
+                            } else {
+                                Task { await suggestTitles() }
+                            }
+                        }
+                        .disabled(untitled.isEmpty || titleProgress != nil || APIKeyStore.read() == nil)
+                        .help("O Claude sugere um título para os \(min(Self.titleBatch, untitled.count)) momentos mais recentes que ainda não têm")
                         Button("Juntar momentos…") { isMerging = true }
                             .help("Escolha dois ou mais momentos para virar um só, ou separe um que você juntou")
                     }
@@ -105,11 +122,25 @@ struct MomentsView: View {
             .navigationDestination(for: Moment.self) { moment in
                 MomentDetailView(moment: moment, scores: scores, people: people)
             }
+            .confirmationDialog("Sugerir títulos com o Claude?", isPresented: $isConfirmingTitles) {
+                Button("Enviar") {
+                    Task { await suggestTitles() }
+                }
+                Button("Cancelar", role: .cancel) {}
+            } message: {
+                Text("Para cada um dos \(min(Self.titleBatch, untitled.count)) momentos mais recentes sem título, até \(MomentTitling.photosPerMoment) fotos reduzidas serão enviadas à API da Anthropic, com o lugar, a data e os nomes que você deu às pessoas. O uso é cobrado na sua conta da Anthropic.")
+            }
+            .alert("Não foi possível sugerir os títulos", isPresented: Binding(get: { titleError != nil }, set: { if !$0 { titleError = nil } })) {
+                Button("OK") {}
+            } message: {
+                Text(titleError ?? "")
+            }
         }
         .task(id: "\(indexer.revision)|\(library.photos?.count ?? 0)") {
             guard let photos = library.photos else { return }
             let store = indexer.store
             let scores = scores
+            titles = store.momentTitles()
             moments = await Task.detached(priority: .userInitiated) {
                 MomentBuilder.build(
                     photos: photos, scores: scores,
@@ -122,6 +153,30 @@ struct MomentsView: View {
 }
 
 extension MomentsView {
+    /// Momentos ainda sem título, do mais recente para o mais antigo.
+    fileprivate var untitled: [Moment] {
+        (moments ?? []).filter { titles[$0.id] == nil }
+    }
+
+    /// Pede títulos para um lote de momentos, um por vez; para no primeiro erro.
+    fileprivate func suggestTitles() async {
+        let batch = Array(untitled.prefix(Self.titleBatch))
+        defer { titleProgress = nil }
+        for (index, moment) in batch.enumerated() {
+            titleProgress = "Sugerindo títulos: \(index + 1) de \(batch.count)…"
+            do {
+                let title = try await MomentTitling.suggest(
+                    for: moment, scores: scores, people: people, library: library, store: indexer.store
+                )
+                indexer.store.saveMomentTitle(title, for: moment.id)
+                titles[moment.id] = title
+            } catch {
+                titleError = error.localizedDescription
+                return
+            }
+        }
+    }
+
     /// Só dá para separar um momento que foi juntado à mão.
     fileprivate var canSplit: Bool {
         guard picked.count == 1, let moment = moments?.first(where: { picked.contains($0.id) }) else { return false }
@@ -151,6 +206,45 @@ extension MomentsView {
     }
 }
 
+/// Escolhe as fotos que representam o momento e pede o título ao Claude.
+@MainActor
+enum MomentTitling {
+    static let photosPerMoment = 5
+
+    /// A foto de maior nota de cada trecho do momento, para cobrir do começo ao fim.
+    static func representatives(of moment: Moment, scores: [String: Float]) -> [String] {
+        let ids = moment.assetIDs
+        let parts = min(photosPerMoment, ids.count)
+        guard parts > 0 else { return [] }
+        return (0..<parts).compactMap { part in
+            let slice = ids[(part * ids.count / parts)..<((part + 1) * ids.count / parts)]
+            return slice.max { (scores[$0] ?? -1) < (scores[$1] ?? -1) }
+        }
+    }
+
+    static func suggest(
+        for moment: Moment, scores: [String: Float], people: [Person],
+        library: PhotoLibrary, store: FaceStore
+    ) async throws -> String {
+        let chosen = representatives(of: moment, scores: scores)
+        let assets = Dictionary(uniqueKeysWithValues: library.assets(withIdentifiers: Set(chosen)).map { ($0.localIdentifier, $0) })
+        var images: [Data] = []
+        for id in chosen {
+            if let asset = assets[id], let jpeg = await ClaudeCritic.jpegData(for: asset, maxDimension: 512) {
+                images.append(jpeg)
+            }
+        }
+        let names = Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0.name) })
+        let context = ClaudeMomentTitler.Context(
+            place: await MomentTitle.place(for: moment, store: store),
+            dateText: moment.dateText, isTrip: moment.isTrip,
+            people: moment.peopleIDs.compactMap { names[$0] },
+            occasion: store.momentNote(for: moment.id), totalPhotos: moment.assetIDs.count
+        )
+        return try await ClaudeMomentTitler.suggest(images: images, context: context)
+    }
+}
+
 /// Título de um momento: o lugar quando há localização, senão a data.
 struct MomentTitle {
     static func place(for moment: Moment, store: FaceStore) async -> String? {
@@ -171,6 +265,7 @@ private struct MomentCard: View {
 
     let moment: Moment
     let people: [Person]
+    var title: String?
     var isPicked = false
 
     @State private var place: String?
@@ -218,11 +313,11 @@ private struct MomentCard: View {
                     }
                 }
 
-            Text(place ?? moment.dateText)
+            Text(title ?? place ?? moment.dateText)
                 .font(.headline)
                 .lineLimit(1)
             // A contagem vem primeiro: um intervalo de datas longo não a empurra para fora do cartão.
-            Text(place == nil ? "\(moment.assetIDs.count) fotos" : "\(moment.assetIDs.count) fotos · \(moment.dateText)")
+            Text(subtitle)
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -237,6 +332,14 @@ private struct MomentCard: View {
         .task(id: moment.id) {
             place = await MomentTitle.place(for: moment, store: indexer.store)
         }
+    }
+
+    /// Com título, o lugar desce para a segunda linha; a data só aparece se não for ela o título.
+    private var subtitle: String {
+        var parts = ["\(moment.assetIDs.count) fotos"]
+        if title != nil, let place { parts.append(place) }
+        if title != nil || place != nil { parts.append(moment.dateText) }
+        return parts.joined(separator: " · ")
     }
 
     private var names: String {
@@ -266,6 +369,9 @@ struct MomentDetailView: View {
     @State private var hasAPIKey = false
     @State private var isConfirmingTreatment = false
     @State private var occasion = ""
+    @State private var title = ""
+    @State private var isSuggestingTitle = false
+    @State private var isConfirmingTitle = false
     @State private var showScenes = false
     @State private var scenes: [MomentCurator.Scene]?
     /// A foto escolhida de cada cena, quando o usuário troca a sugerida.
@@ -281,11 +387,40 @@ struct MomentDetailView: View {
         return PhotoSource(fetch: fetch, order: Array((0..<fetch.count).reversed()))
     }
 
+    /// O título do momento, se houver um salvo.
+    private var savedTitle: String? {
+        let trimmed = title.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private var displayTitle: String {
+        savedTitle ?? curation?.title ?? place ?? moment.dateText
+    }
+
+    private func saveTitle() {
+        indexer.store.saveMomentTitle(title.trimmingCharacters(in: .whitespaces), for: moment.id)
+        indexer.touch()
+    }
+
+    private func suggestTitle() async {
+        isSuggestingTitle = true
+        defer { isSuggestingTitle = false }
+        indexer.store.saveMomentNote(occasion.trimmingCharacters(in: .whitespaces), for: moment.id)
+        do {
+            title = try await MomentTitling.suggest(
+                for: moment, scores: scores, people: people, library: library, store: indexer.store
+            )
+            saveTitle()
+        } catch {
+            status = error.localizedDescription
+        }
+    }
+
     private var albumName: String {
-        if let curation {
+        if let name = savedTitle ?? curation?.title {
             let formatter = DateFormatter()
             formatter.setLocalizedDateFormatFromTemplate(moment.isTrip ? "MMMM yyyy" : "d MMM yyyy")
-            return "\(curation.title) – \(formatter.string(from: moment.start))"
+            return "\(name) – \(formatter.string(from: moment.start))"
         }
         return MomentTitle.albumName(place: place, moment: moment)
     }
@@ -294,13 +429,13 @@ struct MomentDetailView: View {
         Group {
             if showScenes {
                 MomentScenesView(scenes: scenes, scores: scores, choices: $sceneChoices)
-                    .navigationTitle(curation?.title ?? place ?? moment.dateText)
+                    .navigationTitle(displayTitle)
                     .navigationSubtitle(scenes.map { "\($0.count) cenas em \(moment.assetIDs.count) fotos" } ?? "")
             } else {
                 PhotoGridView(
                     source: source,
                     scores: scores,
-                    title: curation?.title ?? place ?? moment.dateText,
+                    title: displayTitle,
                     suggestedAlbumName: albumName,
                     preselection: suggestion.map(Set.init),
                     adjustmentsFor: { curation?.treatment(for: $0) }
@@ -366,10 +501,34 @@ struct MomentDetailView: View {
                     .truncationMode(.tail)
                 Spacer(minLength: 0)
             }
-            TextField("Ocasião (opcional): ex. aniversário de 10 anos da Ana", text: $occasion)
-                .textFieldStyle(.roundedBorder)
-                .onSubmit { indexer.store.saveMomentNote(occasion.trimmingCharacters(in: .whitespaces), for: moment.id) }
-                .help("Uma linha sobre o que foi este momento. O Claude usa como contexto na curadoria.")
+            HStack(spacing: 8) {
+                TextField("Título do momento", text: $title)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 260)
+                    .onSubmit(saveTitle)
+                    .help("Aparece na lista de momentos e no nome sugerido do álbum")
+                Button {
+                    if confirmBeforeSending {
+                        isConfirmingTitle = true
+                    } else {
+                        Task { await suggestTitle() }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        if isSuggestingTitle { ProgressView().controlSize(.mini) }
+                        Label("Sugerir título", systemImage: "sparkles")
+                    }
+                }
+                .disabled(!hasAPIKey || isSuggestingTitle)
+                .fixedSize()
+                .help(hasAPIKey
+                    ? "O Claude sugere um título a partir de algumas fotos do momento"
+                    : "Adicione sua chave da API da Anthropic nos Ajustes para usar")
+                TextField("Ocasião (opcional): ex. aniversário de 10 anos da Ana", text: $occasion)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { indexer.store.saveMomentNote(occasion.trimmingCharacters(in: .whitespaces), for: moment.id) }
+                    .help("Uma linha sobre o que foi este momento. O Claude usa como contexto na curadoria e no título.")
+            }
             }
             .disabled(isWorking)
             .controlSize(.small)
@@ -385,6 +544,14 @@ struct MomentDetailView: View {
         } message: {
             Text("Até \(Self.shortlistLimit) fotos deste momento serão enviadas em tamanho reduzido à API da Anthropic, junto com o lugar, a data e os nomes que você deu às pessoas. O uso é cobrado na sua conta da Anthropic.")
         }
+        .confirmationDialog("Enviar fotos deste momento para a Anthropic?", isPresented: $isConfirmingTitle) {
+            Button("Enviar") {
+                Task { await suggestTitle() }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Até \(MomentTitling.photosPerMoment) fotos reduzidas deste momento serão enviadas à API da Anthropic para o Claude sugerir um título, com o lugar, a data e os nomes que você deu às pessoas. O uso é cobrado na sua conta da Anthropic.")
+        }
         .confirmationDialog("Aplicar o tratamento às fotos escolhidas?", isPresented: $isConfirmingTreatment) {
             Button("Aplicar a \(curation?.picks.count ?? 0) fotos") {
                 Task { await applyTreatment() }
@@ -396,6 +563,7 @@ struct MomentDetailView: View {
         .task(id: moment.id) {
             hasAPIKey = APIKeyStore.read() != nil
             occasion = indexer.store.momentNote(for: moment.id)
+            title = indexer.store.momentTitles()[moment.id] ?? ""
             if let saved = indexer.store.curation(forMoment: moment.id) {
                 apply(saved)
             }

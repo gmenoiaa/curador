@@ -169,3 +169,52 @@ enum ClaudeMomentCurator {
         )
     }
 }
+
+/// Pede ao Claude só um título para o momento, a partir de poucas fotos representativas.
+enum ClaudeMomentTitler {
+    struct Context {
+        let place: String?
+        let dateText: String
+        let isTrip: Bool
+        let people: [String]
+        let occasion: String
+        let totalPhotos: Int
+    }
+
+    private static let systemPrompt = """
+    Você dá títulos a álbuns de fotos de família. Recebe algumas fotos de um momento (uma festa, um passeio, \
+    uma viagem), com lugar, data e as pessoas presentes, e devolve um título curto para o álbum.
+
+    Regras do título: até 5 palavras; em português do Brasil; só a primeira palavra e nomes próprios com \
+    maiúscula; sem data, sem aspas e sem ponto final. Diga a ocasião quando ela for clara nas fotos \
+    (aniversário, formatura, Natal, praia) e inclua o lugar quando ele ajudar a distinguir o momento. \
+    Use nomes de pessoas só se a ocasião informada pelo dono os citar. Se as fotos não revelarem a ocasião, \
+    prefira um título descritivo e simples a inventar um evento. Não tente identificar quem são as pessoas.
+    """
+
+    private static let schema: [String: Any] = [
+        "type": "object",
+        "properties": ["title": ["type": "string", "description": "Título do álbum"]],
+        "required": ["title"],
+        "additionalProperties": false,
+    ]
+
+    static func suggest(images: [Data], context: Context, apiKey: String? = nil) async throws -> String {
+        guard let key = apiKey ?? APIKeyStore.read(), !key.isEmpty else { throw ClaudeError.missingKey }
+        guard !images.isEmpty else { throw ClaudeError.imageUnavailable }
+
+        var intro = "Momento: \(context.place.map { "\($0), " } ?? "")\(context.dateText), \(context.totalPhotos) fotos."
+        if context.isTrip { intro += " É uma viagem de vários dias." }
+        if !context.people.isEmpty { intro += " Pessoas presentes: \(context.people.joined(separator: ", "))." }
+        if !context.occasion.isEmpty { intro += " Ocasião, nas palavras do dono: “\(context.occasion)”." }
+        intro += " Abaixo, \(images.count) fotos do momento em ordem cronológica."
+
+        let content: [[String: Any]] = [["type": "text", "text": intro]] + images.map(ClaudeAPI.image)
+        let data = try await ClaudeAPI.complete(system: systemPrompt, content: content, schema: schema, apiKey: key)
+        struct Response: Decodable { let title: String }
+        guard let response = try? JSONDecoder().decode(Response.self, from: data) else { throw ClaudeError.badResponse }
+        let title = response.title.trimmingCharacters(in: CharacterSet(charactersIn: " \"“”."))
+        guard !title.isEmpty else { throw ClaudeError.badResponse }
+        return title
+    }
+}
