@@ -23,6 +23,8 @@ struct PhotoDetailView: View {
     var initialAdjustments: Adjustments?
 
     @State private var score: PhotoScore?
+    @State private var metadata: PhotoMetadata?
+    @State private var placeName: String?
     @State private var original: NSImage?
     @State private var enhanced: NSImage?
     @State private var enhancer: PhotoEnhancer?
@@ -67,6 +69,8 @@ struct PhotoDetailView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         scoreSection
+                        Divider()
+                        metadataSection
                         Divider()
                         enhancementSection
                         Divider()
@@ -118,6 +122,38 @@ struct PhotoDetailView: View {
         }
         .errorAlert($failure)
         .task(id: options) { await refreshPreview() }
+    }
+
+    /// Arquivo, câmera, ajustes do disparo e local.
+    @ViewBuilder
+    private var metadataSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Informações")
+                .font(.headline)
+            if let metadata {
+                if let date = metadata.date {
+                    MetadataRow(icon: "calendar", text: date.formatted(date: .long, time: .shortened))
+                }
+                if let camera = metadata.camera {
+                    MetadataRow(icon: "camera", text: camera, detail: metadata.lens)
+                }
+                if let exposure = metadata.exposureText {
+                    MetadataRow(icon: "camera.aperture", text: exposure)
+                }
+                MetadataRow(icon: "aspectratio", text: metadata.resolutionText, detail: metadata.fileText)
+                if let name = metadata.fileName {
+                    MetadataRow(icon: "doc", text: name)
+                }
+                if let coordinates = metadata.coordinatesText {
+                    MetadataRow(icon: "mappin.and.ellipse", text: placeName ?? coordinates, detail: placeName == nil ? nil : coordinates)
+                } else {
+                    MetadataRow(icon: "mappin.slash", text: "Sem localização")
+                }
+                if metadata.isFavorite {
+                    MetadataRow(icon: "heart.fill", text: "Favorita no Fotos")
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -456,6 +492,11 @@ struct PhotoDetailView: View {
 
     private func load() async {
         score = indexer.store.score(for: asset.localIdentifier)
+        metadata = PhotoMetadata(asset: asset)
+        if let latitude = metadata?.latitude, let longitude = metadata?.longitude {
+            let store = indexer.store
+            Task { placeName = await PlaceResolver.shared.name(latitude: latitude, longitude: longitude, store: store) }
+        }
         critique = indexer.store.critique(for: asset.localIdentifier)
         hasAPIKey = APIKeyStore.read() != nil
         hasEdits = await PhotoEnhancer.hasCuradorEdit(asset)
@@ -469,6 +510,17 @@ struct PhotoDetailView: View {
             }
             original = await Task.detached { loaded.preview(EnhancementOptions(light: false, level: false, crop: false)) }.value
             enhancer = loaded
+            // Os dados da câmera estão no arquivo, que só fica disponível depois de carregado.
+            if let url = loaded.imageURL {
+                var updated = metadata ?? PhotoMetadata(asset: asset)
+                let filled = await Task.detached { () -> PhotoMetadata in
+                    var copy = updated
+                    copy.readFile(at: url)
+                    return copy
+                }.value
+                updated = filled
+                metadata = updated
+            }
             await refreshPreview()
         } catch {
             loadError = error.localizedDescription
@@ -559,6 +611,33 @@ private struct AdjustmentSlider: View {
             Slider(value: $value, in: parameter.range)
                 .controlSize(.small)
                 .accessibilityLabel(parameter.label)
+        }
+    }
+}
+
+private struct MetadataRow: View {
+    let icon: String
+    let text: String
+    var detail: String?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: icon)
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(text)
+                    .font(.callout)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
     }
 }

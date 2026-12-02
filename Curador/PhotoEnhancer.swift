@@ -76,6 +76,9 @@ final class PhotoEnhancer: @unchecked Sendable {
     let hasForeignEdits: Bool
 
     private let input: PHContentEditingInput
+
+    /// O arquivo da foto no disco (a versão atual, já com edições, se houver).
+    var imageURL: URL? { input.fullSizeImageURL }
     private let source: CIImage
     private let lightFilters: [CIFilter]
 
