@@ -58,13 +58,28 @@ struct MainView: View {
         }.sorted()
     }
 
+    /// Em Momentos, clicar numa pessoa não sai da tela: filtra os momentos por ela.
+    /// Clicar em “Momentos” de novo limpa as pessoas; “Todas as fotos” volta à grade.
+    private var sidebarSelection: Binding<Set<SidebarItem>> {
+        Binding(
+            get: { selection },
+            set: { new in
+                let onlyPeople = !new.isEmpty && new.allSatisfy { item in
+                    if case .person = item { return true }
+                    return false
+                }
+                selection = selection.contains(.moments) && onlyPeople ? new.union([.moments]) : new
+            }
+        )
+    }
+
     private var filterKey: String {
         "\(selectedPeople)|\(matchAll)|\(sortByScore)|\(minimumScore)|\(indexer.revision)|\(library.photos?.count ?? 0)|\(peopleSource)"
     }
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $selection) {
+            List(selection: sidebarSelection) {
                 Label("Todas as fotos", systemImage: "photo.on.rectangle")
                     .tag(SidebarItem.all)
 
@@ -104,7 +119,7 @@ struct MainView: View {
             if selection.contains(.unnamed) {
                 UnnamedFacesView(people: people)
             } else if selection.contains(.moments) {
-                MomentsView(scores: scores, people: people)
+                MomentsView(scores: scores, people: people, focus: Set(selectedPeople))
             } else {
                 PhotoGridView(source: source, scores: scores, critiqueScores: critiqueScores)
                     .safeAreaInset(edge: .top, spacing: 0) { filterBar }

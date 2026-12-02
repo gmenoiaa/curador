@@ -40,6 +40,20 @@ struct MomentsView: View {
 
     let scores: [String: Float]
     let people: [Person]
+    /// Pessoas escolhidas na barra lateral: só aparecem os momentos em que todas estão.
+    var focus: Set<Int64> = []
+
+    /// Quem aparece em cada momento (pelo identificador do momento).
+    @State private var peopleInMoment: [String: Set<Int64>] = [:]
+
+    private var visibleMoments: [Moment]? {
+        guard !focus.isEmpty, let moments else { return moments }
+        return moments.filter { focus.isSubset(of: peopleInMoment[$0.id] ?? []) }
+    }
+
+    private var focusText: String {
+        people.filter { focus.contains($0.id) }.map(\.name).joined(separator: ", ")
+    }
 
     // Começa com a última lista montada, para a aba abrir na hora; a atualização roda por trás.
     @State private var moments: [Moment]? = MomentsCache.shared.moments
@@ -61,7 +75,7 @@ struct MomentsView: View {
         NavigationStack {
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 20) {
-                    ForEach(moments ?? []) { moment in
+                    ForEach(visibleMoments ?? []) { moment in
                         if isMerging {
                             Button {
                                 if picked.contains(moment.id) { picked.remove(moment.id) } else { picked.insert(moment.id) }
@@ -82,6 +96,12 @@ struct MomentsView: View {
             .overlay {
                 if moments == nil {
                     ProgressView("Agrupando fotos em momentos…")
+                } else if !focus.isEmpty, visibleMoments?.isEmpty == true {
+                    ContentUnavailableView(
+                        "Nenhum momento com \(focusText)",
+                        systemImage: "person.2",
+                        description: Text("Clique em “Momentos” na barra lateral para ver todos.")
+                    )
                 } else if moments?.isEmpty == true {
                     ContentUnavailableView(
                         "Nenhum momento encontrado",
@@ -91,7 +111,7 @@ struct MomentsView: View {
                 }
             }
             .navigationTitle("Momentos")
-            .navigationSubtitle(titleProgress ?? (isMerging ? "\(picked.count) selecionados" : (moments.map { "\($0.count) momentos" } ?? "")))
+            .navigationSubtitle(titleProgress ?? (isMerging ? "\(picked.count) selecionados" : (visibleMoments.map { focus.isEmpty ? "\($0.count) momentos" : "\($0.count) momentos com \(focusText)" } ?? "")))
             .toolbar {
                 ToolbarItemGroup {
                     if isMerging {
@@ -121,7 +141,7 @@ struct MomentsView: View {
                 }
             }
             .navigationDestination(for: Moment.self) { moment in
-                MomentDetailView(moment: moment, scores: scores, people: people)
+                MomentDetailView(moment: moment, scores: scores, people: people, initialFocus: focus)
             }
             .confirmationDialog("Sugerir títulos com o Claude?", isPresented: $isConfirmingTitles) {
                 Button("Enviar") {
@@ -140,7 +160,10 @@ struct MomentsView: View {
             let key = cacheKey
             titles = store.momentTitles()
             // Nada mudou desde a última montagem: a lista guardada já está certa.
-            if MomentsCache.shared.key == key, MomentsCache.shared.moments != nil { return }
+            if MomentsCache.shared.key == key, let cached = MomentsCache.shared.moments {
+                if peopleInMoment.isEmpty { peopleInMoment = await Self.peopleByMoment(cached, store: store) }
+                return
+            }
             let built = await Task.detached(priority: .userInitiated) {
                 MomentBuilder.build(
                     photos: photos, scores: scores,
@@ -149,6 +172,7 @@ struct MomentsView: View {
                 )
             }.value
             guard !Task.isCancelled else { return }
+            peopleInMoment = await Self.peopleByMoment(built, store: store)
             MomentsCache.shared.moments = built
             MomentsCache.shared.key = key
             moments = built
@@ -160,6 +184,20 @@ extension MomentsView {
     /// Tudo de que a lista de momentos depende; se mudar, ela é remontada.
     fileprivate var cacheKey: String {
         "\(indexer.revision)|\(library.photos?.count ?? 0)|\(scores.count)|\(PeopleSource.current.rawValue)"
+    }
+
+    /// Todas as pessoas com nome de cada momento (o momento só guarda as mais frequentes).
+    fileprivate static func peopleByMoment(_ moments: [Moment], store: FaceStore) async -> [String: Set<Int64>] {
+        await Task.detached(priority: .userInitiated) {
+            let peopleByAsset = store.peopleByAsset()
+            var result: [String: Set<Int64>] = [:]
+            for moment in moments {
+                var present: Set<Int64> = []
+                for id in moment.assetIDs { present.formUnion(peopleByAsset[id] ?? []) }
+                result[moment.id] = present
+            }
+            return result
+        }.value
     }
 
     /// Momentos ainda sem título, do mais recente para o mais antigo.
@@ -374,6 +412,8 @@ struct MomentDetailView: View {
     let moment: Moment
     let scores: [String: Float]
     let people: [Person]
+    /// Pessoas escolhidas na barra lateral; a seleção já começa concentrada nelas.
+    var initialFocus: Set<Int64> = []
 
     @State private var place: String?
     @State private var suggestion: [String]?
@@ -633,6 +673,7 @@ struct MomentDetailView: View {
             if let saved = indexer.store.curation(forMoment: moment.id) {
                 apply(saved)
             }
+            focus = initialFocus
             loadMomentPeople()
             place = await MomentTitle.place(for: moment, store: indexer.store)
         }
@@ -640,6 +681,9 @@ struct MomentDetailView: View {
             hasAPIKey = APIKeyStore.read() != nil
         }
         .errorAlert($failure)
+        .onChange(of: initialFocus) { _, new in
+            focus = new.intersection(momentPeople.map(\.id))
+        }
         .task(id: showScenes) {
             if showScenes { await loadScenes() }
         }
