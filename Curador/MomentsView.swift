@@ -41,7 +41,8 @@ struct MomentsView: View {
     let scores: [String: Float]
     let people: [Person]
 
-    @State private var moments: [Moment]?
+    // Começa com a última lista montada, para a aba abrir na hora; a atualização roda por trás.
+    @State private var moments: [Moment]? = MomentsCache.shared.moments
     /// Modo de juntar: os cartões viram selecionáveis em vez de abrir o momento.
     @State private var isMerging = false
     @State private var picked: Set<String> = []
@@ -132,23 +133,35 @@ struct MomentsView: View {
             }
             .errorAlert($titleError)
         }
-        .task(id: "\(indexer.revision)|\(library.photos?.count ?? 0)") {
+        .task(id: cacheKey) {
             guard let photos = library.photos else { return }
             let store = indexer.store
             let scores = scores
+            let key = cacheKey
             titles = store.momentTitles()
-            moments = await Task.detached(priority: .userInitiated) {
+            // Nada mudou desde a última montagem: a lista guardada já está certa.
+            if MomentsCache.shared.key == key, MomentsCache.shared.moments != nil { return }
+            let built = await Task.detached(priority: .userInitiated) {
                 MomentBuilder.build(
                     photos: photos, scores: scores,
                     excluded: store.utilityAssetIDs(), peopleByAsset: store.peopleByAsset(),
                     links: store.momentLinks().map { ($0.a, $0.b) }
                 )
             }.value
+            guard !Task.isCancelled else { return }
+            MomentsCache.shared.moments = built
+            MomentsCache.shared.key = key
+            moments = built
         }
     }
 }
 
 extension MomentsView {
+    /// Tudo de que a lista de momentos depende; se mudar, ela é remontada.
+    fileprivate var cacheKey: String {
+        "\(indexer.revision)|\(library.photos?.count ?? 0)|\(scores.count)|\(PeopleSource.current.rawValue)"
+    }
+
     /// Momentos ainda sem título, do mais recente para o mais antigo.
     fileprivate var untitled: [Moment] {
         (moments ?? []).filter { titles[$0.id] == nil }
@@ -200,6 +213,14 @@ extension MomentsView {
         picked.removeAll()
         indexer.touch()
     }
+}
+
+/// Guarda a última lista de momentos enquanto o app está aberto.
+@MainActor
+final class MomentsCache {
+    static let shared = MomentsCache()
+    var moments: [Moment]?
+    var key: String?
 }
 
 /// Escolhe as fotos que representam o momento e pede o título ao Claude.
