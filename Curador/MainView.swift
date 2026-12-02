@@ -232,38 +232,46 @@ private struct PersonRow: View {
 private struct IndexingStatusView: View {
     @Environment(PhotoLibrary.self) private var library
     @Environment(FaceIndexer.self) private var indexer
+    @AppStorage(PeopleSource.defaultsKey) private var peopleSource = PeopleSource.curador.rawValue
     @State private var isConfirmingReset = false
+
+    /// Os rostos contados aqui são os do reconhecimento do Curador; com as pessoas do Fotos eles não se aplicam.
+    private var usesOwnFaces: Bool { peopleSource == PeopleSource.curador.rawValue }
 
     var body: some View {
         let total = library.photos?.count ?? 0
         let remaining = max(0, total - indexer.processed)
+        let isDone = remaining == 0 && !indexer.isRunning
 
         VStack(alignment: .leading, spacing: 6) {
             Divider()
-            ProgressView(value: Double(min(indexer.processed, total)), total: Double(max(total, 1)))
-            Text("\(indexer.processed) de \(total) fotos analisadas · \(indexer.faceCount) rostos")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            HStack {
-                if indexer.isRunning {
-                    Button("Pausar análise") { indexer.pause() }
-                } else {
-                    Button(indexer.processed == 0 ? "Analisar fotos" : "Continuar análise") {
-                        if let photos = library.photos { indexer.start(photos: photos) }
+            if isDone {
+                // Tudo analisado: uma linha basta.
+                HStack {
+                    Label(summary(total: total, done: true), systemImage: "checkmark.circle")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    if usesOwnFaces { resetMenu }
+                }
+            } else {
+                ProgressView(value: Double(min(indexer.processed, total)), total: Double(max(total, 1)))
+                Text(summary(total: total, done: false))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                HStack {
+                    if indexer.isRunning {
+                        Button("Pausar análise") { indexer.pause() }
+                    } else {
+                        Button(indexer.processed == 0 ? "Analisar fotos" : "Continuar análise") {
+                            if let photos = library.photos { indexer.start(photos: photos) }
+                        }
                     }
-                    .disabled(remaining == 0)
+                    Spacer()
+                    if usesOwnFaces { resetMenu }
                 }
-                Spacer()
-                Menu {
-                    Button("Apagar índice de rostos…", role: .destructive) { isConfirmingReset = true }
-                        .disabled(indexer.isRunning)
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
+                .controlSize(.small)
             }
-            .controlSize(.small)
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 10)
@@ -273,5 +281,25 @@ private struct IndexingStatusView: View {
         } message: {
             Text("Os grupos e os nomes das pessoas serão perdidos. Suas fotos e as notas não são alteradas.")
         }
+    }
+
+    private func summary(total: Int, done: Bool) -> String {
+        var text = done
+            ? "\(total.formatted()) fotos analisadas"
+            : "\(indexer.processed.formatted()) de \(total.formatted()) fotos analisadas"
+        if usesOwnFaces { text += " · \(indexer.faceCount.formatted()) rostos" }
+        return text
+    }
+
+    private var resetMenu: some View {
+        Menu {
+            Button("Apagar índice de rostos…", role: .destructive) { isConfirmingReset = true }
+                .disabled(indexer.isRunning)
+        } label: {
+            Image(systemName: "ellipsis.circle")
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .controlSize(.small)
     }
 }
