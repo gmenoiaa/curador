@@ -436,6 +436,8 @@ struct MomentDetailView: View {
     @State private var sceneChoices: [Int: String] = [:]
     /// Andamento de uma exportação feita a partir das cenas.
     @State private var sceneStatus: String?
+    /// Qual campo de texto (título ou ocasião) está sendo editado.
+    @FocusState private var editingField: MomentField?
     /// As pessoas escolhidas quando as cenas foram montadas.
     @State private var scenesFocus: Set<Int64>?
     @State private var scenePhotoCount = 0
@@ -545,6 +547,20 @@ struct MomentDetailView: View {
                 )
             }
         }
+        // Clicar nas fotos encerra a edição do título ou da ocasião.
+        .simultaneousGesture(TapGesture().onEnded {
+            guard editingField != nil else { return }
+            editingField = nil
+            NSApp.keyWindow?.makeFirstResponder(nil)
+        })
+        // Sair do campo grava o que foi digitado, como o Return.
+        .onChange(of: editingField) { old, _ in
+            switch old {
+            case .title: saveTitle()
+            case .occasion: saveOccasion()
+            case nil: break
+            }
+        }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 6) {
             HStack(spacing: 12) {
@@ -629,6 +645,7 @@ struct MomentDetailView: View {
                 TextField("Título do momento", text: $title)
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 260)
+                    .focused($editingField, equals: .title)
                     .onSubmit(saveTitle)
                     .help("Aparece na lista de momentos e no nome sugerido do álbum")
                 Button {
@@ -650,7 +667,8 @@ struct MomentDetailView: View {
                     : "Adicione sua chave da API da Anthropic nos Ajustes para usar")
                 TextField("Ocasião (opcional): ex. aniversário de 10 anos da Ana", text: $occasion)
                     .textFieldStyle(.roundedBorder)
-                    .onSubmit { indexer.store.saveMomentNote(occasion.trimmingCharacters(in: .whitespaces), for: moment.id) }
+                    .focused($editingField, equals: .occasion)
+                    .onSubmit(saveOccasion)
                     .help("Uma linha sobre o que foi este momento. O Claude usa como contexto na curadoria e no título.")
             }
             }
@@ -707,6 +725,10 @@ struct MomentDetailView: View {
         .task(id: "\(showScenes)|\(focus.sorted())") {
             if showScenes { await loadScenes() }
         }
+    }
+
+    private func saveOccasion() {
+        indexer.store.saveMomentNote(occasion.trimmingCharacters(in: .whitespaces), for: moment.id)
     }
 
     /// Conta em quantas fotos do momento cada pessoa com nome aparece.
@@ -1021,4 +1043,8 @@ private struct MomentScenesView: View {
         let photos = count == 1 ? String(localized: "1 foto") : String(localized: "\(count) fotos")
         return String(localized: "Cena \(scene.id + 1) · \(time) · \(photos)")
     }
+}
+
+private enum MomentField: Hashable {
+    case title, occasion
 }
