@@ -41,6 +41,16 @@
         }
       }
     },
+    "%@ (%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (%@)"
+          }
+        }
+      }
+    },
     "%@ (%lld)": {
       "localizations": {
         "en": {
@@ -993,6 +1003,16 @@
         }
       }
     },
+    "Câmera": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera"
+          }
+        }
+      }
+    },
     "Desfaz a junção do momento selecionado": {
       "localizations": {
         "en": {
@@ -1559,6 +1579,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show"
+          }
+        }
+      }
+    },
+    "Mostrar só as fotos de uma câmera ou marca": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show only photos from one camera or brand"
           }
         }
       }
@@ -2174,6 +2204,16 @@
         }
       }
     },
+    "Outras": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        }
+      }
+    },
     "Para cada um dos %lld momentos mais recentes sem título, até %lld fotos reduzidas serão enviadas à API da Anthropic, com o lugar, a data e os nomes que você deu às pessoas. O uso é cobrado na sua conta da Anthropic.": {
       "localizations": {
         "en": {
@@ -2759,6 +2799,26 @@
         }
       }
     },
+    "Sem câmera": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No camera"
+          }
+        }
+      }
+    },
+    "Sem informação de câmera": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No camera information"
+          }
+        }
+      }
+    },
     "Sem localização": {
       "localizations": {
         "en": {
@@ -2899,6 +2959,16 @@
         }
       }
     },
+    "Todas as câmeras": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Cameras"
+          }
+        }
+      }
+    },
     "Todas as fotos": {
       "localizations": {
         "en": {
@@ -2915,6 +2985,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "All people"
+          }
+        }
+      }
+    },
+    "Todas da marca %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All %@ cameras"
           }
         }
       }
@@ -3155,6 +3235,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reset adjustments"
+          }
+        }
+      }
+    },
+    "colunas de câmera ausentes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "camera columns missing"
           }
         }
       }

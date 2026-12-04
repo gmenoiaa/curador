@@ -46,6 +46,10 @@ struct MainView: View {
     @State private var kind = PhotoKind.all
     /// As fotos do tipo escolhido, guardadas para não percorrer a biblioteca a cada lote da análise.
     @State private var kindCache: (key: String, ids: Set<String>?) = ("", nil)
+    /// A câmera de cada foto; `nil` enquanto não foi lida (ou se o banco do Fotos não pôde ser lido).
+    @State private var cameras: CameraIndex?
+    @State private var camera = CameraFilter.all
+    @State private var cameraCache: (key: String, ids: Set<String>?) = ("", nil)
     @State private var people: [Person] = []
     @State private var scores: [String: Float] = [:]
     @AppStorage(PeopleSource.defaultsKey) private var peopleSource = PeopleSource.curador.rawValue
@@ -77,7 +81,7 @@ struct MainView: View {
     }
 
     private var filterKey: String {
-        "\(selectedPeople)|\(matchAll)|\(sortByScore)|\(minimumScore)|\(indexer.revision)|\(library.photos?.count ?? 0)|\(peopleSource)|\(kind.rawValue)|\(kind == .favorites ? library.favoriteChanges.count : 0)"
+        "\(selectedPeople)|\(matchAll)|\(sortByScore)|\(minimumScore)|\(indexer.revision)|\(library.photos?.count ?? 0)|\(peopleSource)|\(kind.rawValue)|\(kind == .favorites ? library.favoriteChanges.count : 0)|\(camera.key)"
     }
 
     var body: some View {
@@ -156,7 +160,29 @@ struct MainView: View {
                 guard !Task.isCancelled else { return }
                 kindCache = (kindKey, ids)
             }
-            source = makeSource(allowed: kindCache.ids)
+            let camera = camera
+            if cameraCache.key != camera.key, let cameras {
+                let ids = await Task.detached(priority: .userInitiated) { cameras.identifiers(for: camera) }.value
+                guard !Task.isCancelled else { return }
+                cameraCache = (camera.key, ids)
+            }
+            let allowed: Set<String>? = switch (kindCache.ids, cameraCache.ids) {
+            case (let a?, let b?): a.intersection(b)
+            case (let a?, nil): a
+            case (nil, let b): b
+            }
+            source = makeSource(allowed: allowed)
+        }
+        // Lê as câmeras uma vez; fotos novas entram na próxima abertura do app.
+        .task {
+            cameras = await Task.detached(priority: .utility) {
+                do {
+                    return try CameraIndex.load()
+                } catch {
+                    Diagnostics.log("câmeras: \(error.localizedDescription)")
+                    return nil
+                }
+            }.value
         }
         .alert("Renomear pessoa", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Nome", text: $newName)
@@ -191,6 +217,36 @@ struct MainView: View {
             .pickerStyle(.menu)
             .fixedSize()
             .help("Mostrar só favoritas, editadas, capturas de tela ou fotos fora de álbuns")
+            if let cameras, !cameras.makes.isEmpty {
+                Menu {
+                    Button("Todas as câmeras") { camera = .all }
+                        .disabled(camera == .all)
+                    Divider()
+                    ForEach(cameras.makes) { make in
+                        if make.models.count == 1 {
+                            Button("\(make.models[0].name) (\(make.count.formatted()))") {
+                                camera = .model(make: make.id, model: make.models[0].name)
+                            }
+                        } else {
+                            Menu("\(make.name) (\(make.count.formatted()))") {
+                                Button("Todas da marca \(make.name)") { camera = .make(make.id) }
+                                Divider()
+                                ForEach(make.models) { model in
+                                    Button("\(model.name) (\(model.count.formatted()))") {
+                                        camera = .model(make: make.id, model: model.name)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Divider()
+                    Button("Sem informação de câmera") { camera = .unknown }
+                } label: {
+                    Label(cameras.name(of: camera) ?? String(localized: "Câmera"), systemImage: camera == .all ? "camera" : "camera.fill")
+                }
+                .fixedSize()
+                .help("Mostrar só as fotos de uma câmera ou marca")
+            }
             Picker("Nota mínima", selection: $minimumScore) {
                 Text("Todas").tag(0)
                 ForEach([5, 6, 7, 8], id: \.self) { value in
