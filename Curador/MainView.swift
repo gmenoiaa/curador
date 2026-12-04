@@ -126,7 +126,7 @@ struct MainView: View {
             if selection.contains(.unnamed) {
                 UnnamedFacesView(people: people)
             } else if selection.contains(.moments) {
-                MomentsView(scores: scores, people: people, focus: Set(selectedPeople))
+                MomentsView(scores: scores, people: people, focus: Set(selectedPeople), cameras: cameras)
             } else {
                 PhotoGridView(source: source, scores: scores, critiqueScores: critiqueScores)
                     .safeAreaInset(edge: .top, spacing: 0) { filterBar }
@@ -218,34 +218,7 @@ struct MainView: View {
             .fixedSize()
             .help("Mostrar só favoritas, editadas, capturas de tela ou fotos fora de álbuns")
             if let cameras, !cameras.makes.isEmpty {
-                Menu {
-                    Button("Todas as câmeras") { camera = .all }
-                        .disabled(camera == .all)
-                    Divider()
-                    ForEach(cameras.makes) { make in
-                        if make.models.count == 1 {
-                            Button("\(make.models[0].name) (\(make.count.formatted()))") {
-                                camera = .model(make: make.id, model: make.models[0].name)
-                            }
-                        } else {
-                            Menu("\(make.name) (\(make.count.formatted()))") {
-                                Button("Todas da marca \(make.name)") { camera = .make(make.id) }
-                                Divider()
-                                ForEach(make.models) { model in
-                                    Button("\(model.name) (\(model.count.formatted()))") {
-                                        camera = .model(make: make.id, model: model.name)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Divider()
-                    Button("Sem informação de câmera") { camera = .unknown }
-                } label: {
-                    Label(cameras.name(of: camera) ?? String(localized: "Câmera"), systemImage: camera == .all ? "camera" : "camera.fill")
-                }
-                .fixedSize()
-                .help("Mostrar só as fotos de uma câmera ou marca")
+                CameraMenu(cameras: cameras, selection: $camera)
             }
             Picker("Nota mínima", selection: $minimumScore) {
                 Text("Todas").tag(0)

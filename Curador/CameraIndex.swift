@@ -42,8 +42,38 @@ struct CameraIndex {
 
     /// Por identificador da foto: marca (em minúsculas) e modelo.
     private let byAsset: [String: (make: String, model: String)]
+    /// Como cada marca aparece no menu (a grafia mais comum nas fotos).
+    private let makeNames: [String: String]
     /// Marcas, da que tem mais fotos para a que tem menos.
     let makes: [Make]
+
+    private init(byAsset: [String: (make: String, model: String)], makeNames: [String: String]) {
+        self.byAsset = byAsset
+        self.makeNames = makeNames
+        var counts: [String: [String: Int]] = [:]
+        for entry in byAsset.values { counts[entry.make, default: [:]][entry.model, default: 0] += 1 }
+        makes = counts.map { key, models -> Make in
+            let list = models.map { Model(make: key, name: $0.key, count: $0.value) }
+                .sorted { ($0.count, $1.name) > ($1.count, $0.name) }
+            return Make(id: key, name: makeNames[key] ?? key, count: list.reduce(0) { $0 + $1.count }, models: list)
+        }.sorted { ($0.count, $1.name) > ($1.count, $0.name) }
+    }
+
+    /// O mesmo índice, só com as fotos dadas (por exemplo, as de um momento).
+    func restricted(to ids: [String]) -> CameraIndex {
+        var subset: [String: (make: String, model: String)] = [:]
+        for id in ids { subset[id] = byAsset[id] }
+        return CameraIndex(byAsset: subset, makeNames: makeNames)
+    }
+
+    func matches(_ id: String, _ filter: CameraFilter) -> Bool {
+        switch filter {
+        case .all: true
+        case .make(let make): byAsset[id]?.make == make
+        case .model(let make, let model): byAsset[id].map { $0.make == make && $0.model == model } ?? false
+        case .unknown: byAsset[id] == nil
+        }
+    }
 
     func name(of filter: CameraFilter) -> String? {
         switch filter {
@@ -106,8 +136,7 @@ struct CameraIndex {
         let trashed = columns(of: "ZASSET").contains("ZTRASHEDSTATE") ? "AND COALESCE(a.ZTRASHEDSTATE, 0) = 0" : ""
 
         var byAsset: [String: (make: String, model: String)] = [:]
-        var makeNames: [String: [String: Int]] = [:]
-        var modelCounts: [String: [String: Int]] = [:]
+        var spellings: [String: [String: Int]] = [:]
         try rows("""
         SELECT a.ZUUID, e.ZCAMERAMAKE, e.ZCAMERAMODEL
         FROM ZEXTENDEDATTRIBUTES e JOIN ZASSET a ON a.Z_PK = e.ZASSET
@@ -121,20 +150,56 @@ struct CameraIndex {
             if model.isEmpty { model = make }
             let key = make.lowercased()
             byAsset[uuid + "/L0/001"] = (key, model)
-            makeNames[key, default: [:]][make, default: 0] += 1
-            modelCounts[key, default: [:]][model, default: 0] += 1
+            spellings[key, default: [:]][make, default: 0] += 1
         }
 
-        let makes = modelCounts.map { key, models -> Make in
-            // A grafia mais comum da marca é a que aparece no menu.
-            let name = makeNames[key]?.max { $0.value < $1.value }?.key ?? key
-            let list = models.map { Model(make: key, name: $0.key, count: $0.value) }
-                .sorted { ($0.count, $1.name) > ($1.count, $0.name) }
-            return Make(id: key, name: name, count: list.reduce(0) { $0 + $1.count }, models: list)
-        }.sorted { ($0.count, $1.name) > ($1.count, $0.name) }
+        let index = CameraIndex(
+            byAsset: byAsset,
+            makeNames: spellings.mapValues { $0.max { $0.value < $1.value }?.key ?? "" }
+        )
+        let makes = index.makes
 
         Diagnostics.log("câmeras lidas do Fotos: \(byAsset.count) fotos, \(makes.count) marcas: "
             + makes.prefix(8).map { "\($0.name) \($0.count)" }.joined(separator: ", "))
-        return CameraIndex(byAsset: byAsset, makes: makes)
+        return index
+    }
+}
+
+import SwiftUI
+
+/// Menu de escolha da câmera, com as marcas e os modelos do índice dado.
+struct CameraMenu: View {
+    let cameras: CameraIndex
+    @Binding var selection: CameraFilter
+
+    var body: some View {
+        Menu {
+            Button("Todas as câmeras") { selection = .all }
+                .disabled(selection == .all)
+            Divider()
+            ForEach(cameras.makes) { make in
+                if make.models.count == 1 {
+                    Button("\(make.models[0].name) (\(make.count.formatted()))") {
+                        selection = .model(make: make.id, model: make.models[0].name)
+                    }
+                } else {
+                    Menu("\(make.name) (\(make.count.formatted()))") {
+                        Button("Todas da marca \(make.name)") { selection = .make(make.id) }
+                        Divider()
+                        ForEach(make.models) { model in
+                            Button("\(model.name) (\(model.count.formatted()))") {
+                                selection = .model(make: make.id, model: model.name)
+                            }
+                        }
+                    }
+                }
+            }
+            Divider()
+            Button("Sem informação de câmera") { selection = .unknown }
+        } label: {
+            Label(cameras.name(of: selection) ?? String(localized: "Câmera"), systemImage: selection == .all ? "camera" : "camera.fill")
+        }
+        .fixedSize()
+        .help("Mostrar só as fotos de uma câmera ou marca")
     }
 }

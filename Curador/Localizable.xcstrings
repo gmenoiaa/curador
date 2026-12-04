@@ -1073,6 +1073,16 @@
         }
       }
     },
+    "Editar o título e a ocasião deste momento, ou pedir uma sugestão ao Claude": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit this moment's title and occasion, or ask Claude for a suggestion"
+          }
+        }
+      }
+    },
     "Enquadramento": {
       "localizations": {
         "en": {
@@ -3065,6 +3075,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Moment title"
+          }
+        }
+      }
+    },
+    "Título…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Title…"
           }
         }
       }

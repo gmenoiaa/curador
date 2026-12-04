@@ -29,8 +29,9 @@ enum PhotoKind: String, CaseIterable, Identifiable {
     }
 
     /// Os identificadores das fotos deste tipo; `nil` quer dizer todas.
-    /// Percorre a biblioteca inteira: chame fora da thread principal.
-    func identifiers() -> Set<String>? {
+    /// Com `candidates`, só essas fotos são examinadas; sem, a biblioteca inteira.
+    /// Chame fora da thread principal.
+    func identifiers(among candidates: [String]? = nil) -> Set<String>? {
         if self == .all { return nil }
         var albumMembers: Set<String> = []
         if self == .notInAlbum {
@@ -42,7 +43,9 @@ enum PhotoKind: String, CaseIterable, Identifiable {
             }
         }
         var ids: Set<String> = []
-        PHAsset.fetchAssets(with: .image, options: nil).enumerateObjects { asset, _, _ in
+        let assets = candidates.map { PHAsset.fetchAssets(withLocalIdentifiers: $0, options: nil) }
+            ?? PHAsset.fetchAssets(with: .image, options: nil)
+        assets.enumerateObjects { asset, _, _ in
             let matches: Bool
             switch self {
             case .all: matches = true

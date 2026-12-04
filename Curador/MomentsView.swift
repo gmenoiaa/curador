@@ -42,6 +42,8 @@ struct MomentsView: View {
     let people: [Person]
     /// Pessoas escolhidas na barra lateral: só aparecem os momentos em que todas estão.
     var focus: Set<Int64> = []
+    /// A câmera de cada foto, para o filtro dentro de um momento.
+    var cameras: CameraIndex?
 
     /// Quem aparece em cada momento (pelo identificador do momento).
     @State private var peopleInMoment: [String: Set<Int64>] = [:]
@@ -141,7 +143,7 @@ struct MomentsView: View {
                 }
             }
             .navigationDestination(for: Moment.self) { moment in
-                MomentDetailView(moment: moment, scores: scores, people: people, initialFocus: focus)
+                MomentDetailView(moment: moment, scores: scores, people: people, initialFocus: focus, cameras: cameras)
             }
             .confirmationDialog("Sugerir títulos com o Claude?", isPresented: $isConfirmingTitles) {
                 Button("Enviar") {
@@ -414,6 +416,7 @@ struct MomentDetailView: View {
     let people: [Person]
     /// Pessoas escolhidas na barra lateral; a seleção já começa concentrada nelas.
     var initialFocus: Set<Int64> = []
+    var cameras: CameraIndex?
 
     @State private var place: String?
     @State private var suggestion: [String]?
@@ -436,10 +439,18 @@ struct MomentDetailView: View {
     @State private var sceneChoices: [Int: String] = [:]
     /// Andamento de uma exportação feita a partir das cenas.
     @State private var sceneStatus: String?
-    /// Qual campo de texto (título ou ocasião) está sendo editado.
-    @FocusState private var editingField: MomentField?
-    /// As pessoas escolhidas quando as cenas foram montadas.
-    @State private var scenesFocus: Set<Int64>?
+    @State private var isEditingTitle = false
+    @State private var titleFailure: PresentedError?
+    /// Filtros do momento: valem para a grade, as cenas e as sugestões.
+    @State private var kind = PhotoKind.all
+    @State private var camera = CameraFilter.all
+    @State private var minimumScore = 0
+    /// As fotos do momento que passam nos filtros; `nil` enquanto não há filtro.
+    @State private var visibleIDs: [String]?
+    /// Só as câmeras que aparecem neste momento.
+    @State private var momentCameras: CameraIndex?
+    /// Com que pessoas e filtros as cenas foram montadas.
+    @State private var scenesKey: String?
     @State private var scenePhotoCount = 0
     /// Pessoas com nome que aparecem neste momento, da mais para a menos frequente.
     @State private var momentPeople: [PersonCount] = []
@@ -478,7 +489,32 @@ struct MomentDetailView: View {
     @State private var source = PhotoSource()
 
     private var shownIDs: [String] {
-        showOnlySuggestion ? (suggestion ?? moment.assetIDs) : moment.assetIDs
+        showOnlySuggestion ? (suggestion ?? filteredIDs) : filteredIDs
+    }
+
+    private var filteredIDs: [String] { visibleIDs ?? moment.assetIDs }
+
+    private var filterKey: String { "\(kind.rawValue)|\(camera.key)|\(minimumScore)" }
+
+    private var currentScenesKey: String { "\(focus.sorted())|\(filterKey)|\(visibleIDs?.count ?? -1)" }
+
+    /// Aplica os filtros às fotos do momento.
+    private func applyFilters() async {
+        guard kind != .all || camera != .all || minimumScore > 0 else {
+            visibleIDs = nil
+            return
+        }
+        var ids = moment.assetIDs
+        if minimumScore > 0 { ids = ids.filter { (scores[$0] ?? -1) >= Float(minimumScore) } }
+        if camera != .all, let cameras { ids = ids.filter { cameras.matches($0, camera) } }
+        if kind != .all {
+            let kind = kind
+            let candidates = ids
+            let allowed = await Task.detached(priority: .userInitiated) { kind.identifiers(among: candidates) }.value
+            guard !Task.isCancelled else { return }
+            if let allowed { ids = ids.filter(allowed.contains) }
+        }
+        visibleIDs = ids
     }
 
     private func makeSource() -> PhotoSource {
@@ -512,7 +548,7 @@ struct MomentDetailView: View {
             )
             saveTitle()
         } catch {
-            failure = PresentedError(error, title: String(localized: "Não foi possível sugerir o título"))
+            titleFailure = PresentedError(error, title: String(localized: "Não foi possível sugerir o título"))
         }
     }
 
@@ -545,20 +581,6 @@ struct MomentDetailView: View {
                     preselection: suggestion.map(Set.init),
                     adjustmentsFor: { curation?.treatment(for: $0) }
                 )
-            }
-        }
-        // Clicar nas fotos encerra a edição do título ou da ocasião.
-        .simultaneousGesture(TapGesture().onEnded {
-            guard editingField != nil else { return }
-            editingField = nil
-            NSApp.keyWindow?.makeFirstResponder(nil)
-        })
-        // Sair do campo grava o que foi digitado, como o Return.
-        .onChange(of: editingField) { old, _ in
-            switch old {
-            case .title: saveTitle()
-            case .occasion: saveOccasion()
-            case nil: break
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -641,35 +663,30 @@ struct MomentDetailView: View {
                     .truncationMode(.tail)
                 Spacer(minLength: 0)
             }
-            HStack(spacing: 8) {
-                TextField("Título do momento", text: $title)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 260)
-                    .focused($editingField, equals: .title)
-                    .onSubmit(saveTitle)
-                    .help("Aparece na lista de momentos e no nome sugerido do álbum")
-                Button {
-                    if confirmBeforeSending {
-                        isConfirmingTitle = true
-                    } else {
-                        Task { await suggestTitle() }
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        if isSuggestingTitle { ProgressView().controlSize(.mini) }
-                        Label("Sugerir título", systemImage: "sparkles")
+            HStack(spacing: 12) {
+                Picker("Mostrar", selection: $kind) {
+                    ForEach(PhotoKind.allCases) { kind in
+                        Label(kind.label, systemImage: kind.systemImage).tag(kind)
                     }
                 }
-                .disabled(!hasAPIKey || isSuggestingTitle)
+                .pickerStyle(.menu)
                 .fixedSize()
-                .help(hasAPIKey
-                    ? "O Claude sugere um título a partir de algumas fotos do momento"
-                    : "Adicione sua chave da API da Anthropic nos Ajustes para usar")
-                TextField("Ocasião (opcional): ex. aniversário de 10 anos da Ana", text: $occasion)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($editingField, equals: .occasion)
-                    .onSubmit(saveOccasion)
-                    .help("Uma linha sobre o que foi este momento. O Claude usa como contexto na curadoria e no título.")
+                .help("Mostrar só favoritas, editadas, capturas de tela ou fotos fora de álbuns")
+                if let momentCameras, !momentCameras.makes.isEmpty {
+                    CameraMenu(cameras: momentCameras, selection: $camera)
+                }
+                Picker("Nota mínima", selection: $minimumScore) {
+                    Text("Todas").tag(0)
+                    ForEach([5, 6, 7, 8], id: \.self) { value in
+                        Text("\(value)+").tag(value)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+                .help("Mostrar só fotos com nota a partir deste valor")
+                Spacer(minLength: 0)
+                Button("Título…", systemImage: "pencil") { isEditingTitle = true }
+                    .help("Editar o título e a ocasião deste momento, ou pedir uma sugestão ao Claude")
             }
             }
             .disabled(isWorking)
@@ -686,13 +703,11 @@ struct MomentDetailView: View {
         } message: {
             Text("Até \(Self.shortlistLimit) fotos deste momento serão enviadas em tamanho reduzido à API da Anthropic, junto com o lugar, a data e os nomes que você deu às pessoas. O uso é cobrado na sua conta da Anthropic.")
         }
-        .confirmationDialog("Enviar fotos deste momento para a Anthropic?", isPresented: $isConfirmingTitle) {
-            Button("Enviar") {
-                Task { await suggestTitle() }
-            }
-            Button("Cancelar", role: .cancel) {}
-        } message: {
-            Text("Até \(MomentTitling.photosPerMoment) fotos reduzidas deste momento serão enviadas à API da Anthropic para o Claude sugerir um título, com o lugar, a data e os nomes que você deu às pessoas. O uso é cobrado na sua conta da Anthropic.")
+        .sheet(isPresented: $isEditingTitle, onDismiss: {
+            saveTitle()
+            saveOccasion()
+        }) {
+            titleEditor
         }
         .confirmationDialog("Aplicar o tratamento às fotos escolhidas?", isPresented: $isConfirmingTreatment) {
             Button("Aplicar a \(curation?.picks.count ?? 0) fotos") {
@@ -711,6 +726,7 @@ struct MomentDetailView: View {
             }
             focus = initialFocus
             loadMomentPeople()
+            momentCameras = cameras?.restricted(to: moment.assetIDs)
             place = await MomentTitle.place(for: moment, store: indexer.store)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
@@ -718,13 +734,73 @@ struct MomentDetailView: View {
         }
         .errorAlert($failure)
         .onChange(of: shownIDs, initial: true) { source = makeSource() }
+        .task(id: filterKey) { await applyFilters() }
+        // As câmeras podem terminar de ser lidas com o momento já aberto.
+        .onChange(of: cameras?.makes.count) {
+            momentCameras = cameras?.restricted(to: moment.assetIDs)
+        }
         .onChange(of: initialFocus) { _, new in
             focus = new.intersection(momentPeople.map(\.id))
         }
         // As cenas são refeitas quando as pessoas escolhidas mudam.
-        .task(id: "\(showScenes)|\(focus.sorted())") {
+        .task(id: "\(showScenes)|\(currentScenesKey)") {
             if showScenes { await loadScenes() }
         }
+    }
+
+    /// Janela para editar o título e a ocasião do momento.
+    private var titleEditor: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Título do momento")
+                .font(.headline)
+            VStack(alignment: .leading, spacing: 4) {
+                TextField("Título do momento", text: $title)
+                    .textFieldStyle(.roundedBorder)
+                Text("Aparece na lista de momentos e no nome sugerido do álbum")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                TextField("Ocasião (opcional): ex. aniversário de 10 anos da Ana", text: $occasion)
+                    .textFieldStyle(.roundedBorder)
+                Text("Uma linha sobre o que foi este momento. O Claude usa como contexto na curadoria e no título.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Button {
+                    if confirmBeforeSending {
+                        isConfirmingTitle = true
+                    } else {
+                        Task { await suggestTitle() }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        if isSuggestingTitle { ProgressView().controlSize(.mini) }
+                        Label("Sugerir título", systemImage: "sparkles")
+                    }
+                }
+                .disabled(!hasAPIKey || isSuggestingTitle)
+                .help(hasAPIKey
+                    ? "O Claude sugere um título a partir de algumas fotos do momento"
+                    : "Adicione sua chave da API da Anthropic nos Ajustes para usar")
+                Spacer()
+                Button("Concluir") { isEditingTitle = false }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 440)
+        .confirmationDialog("Enviar fotos deste momento para a Anthropic?", isPresented: $isConfirmingTitle) {
+            Button("Enviar") {
+                Task { await suggestTitle() }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Até \(MomentTitling.photosPerMoment) fotos reduzidas deste momento serão enviadas à API da Anthropic para o Claude sugerir um título, com o lugar, a data e os nomes que você deu às pessoas. O uso é cobrado na sua conta da Anthropic.")
+        }
+        .errorAlert($titleFailure)
     }
 
     private func saveOccasion() {
@@ -752,8 +828,8 @@ struct MomentDetailView: View {
     /// Agrupa o momento em cenas ao abrir a visão, e de novo quando as pessoas escolhidas mudam.
     /// Com pessoas escolhidas, só entram as fotos em que elas aparecem.
     private func loadScenes() async {
-        guard scenes == nil || scenesFocus != focus else { return }
-        let wanted = focus
+        guard scenes == nil || scenesKey != currentScenesKey else { return }
+        let wanted = currentScenesKey
         isWorking = true
         defer { isWorking = false }
         scenes = nil
@@ -761,7 +837,7 @@ struct MomentDetailView: View {
         sceneChoices = [:]
         let candidates = focused(await candidates())
         guard !Task.isCancelled else { return }
-        scenesFocus = wanted
+        scenesKey = wanted
         scenePhotoCount = candidates.count
         let result = await Task.detached(priority: .userInitiated) {
             MomentCurator.scenes(candidates)
@@ -826,7 +902,7 @@ struct MomentDetailView: View {
     /// Monta as candidatas com tudo o que o app sabe sobre cada foto.
     private func candidates() async -> [MomentCurator.Candidate] {
         let store = indexer.store
-        let ids = moment.assetIDs.filter { scores[$0] != nil }
+        let ids = filteredIDs.filter { scores[$0] != nil }
 
         // Vetores de aparência: calcula só os que faltam e guarda para a próxima vez.
         var prints = store.featurePrints(for: ids)
@@ -1043,8 +1119,4 @@ private struct MomentScenesView: View {
         let photos = count == 1 ? String(localized: "1 foto") : String(localized: "\(count) fotos")
         return String(localized: "Cena \(scene.id + 1) · \(time) · \(photos)")
     }
-}
-
-private enum MomentField: Hashable {
-    case title, occasion
 }
