@@ -683,6 +683,16 @@
         }
       }
     },
+    "Capturas de tela": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshots"
+          }
+        }
+      }
+    },
     "Cena %lld · %@ · %@": {
       "localizations": {
         "en": {
@@ -1023,6 +1033,16 @@
         }
       }
     },
+    "Editadas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edited"
+          }
+        }
+      }
+    },
     "Editando a partir do RAW: a exposição é aplicada na revelação, com mais margem nas áreas claras e escuras. O resultado é salvo como edição da foto.": {
       "localizations": {
         "en": {
@@ -1243,12 +1263,32 @@
         }
       }
     },
+    "Favoritas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorites"
+          }
+        }
+      }
+    },
     "Fechar": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Close"
+          }
+        }
+      }
+    },
+    "Fora de álbuns": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not in an Album"
           }
         }
       }
@@ -1269,6 +1309,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Photos"
+          }
+        }
+      }
+    },
+    "Fotos (sem capturas de tela)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos (no screenshots)"
           }
         }
       }
@@ -1499,6 +1549,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Moments are groups of 10 or more photos close in time and place."
+          }
+        }
+      }
+    },
+    "Mostrar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show"
+          }
+        }
+      }
+    },
+    "Mostrar só favoritas, editadas, capturas de tela ou fotos fora de álbuns": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show only favorites, edited photos, screenshots or photos not in an album"
           }
         }
       }
@@ -2855,6 +2925,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "All together"
+          }
+        }
+      }
+    },
+    "Todos os itens": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Items"
           }
         }
       }

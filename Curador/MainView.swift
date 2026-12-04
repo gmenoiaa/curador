@@ -43,6 +43,9 @@ struct MainView: View {
     @State private var matchAll = false
     @State private var sortByScore = false
     @State private var minimumScore = 0
+    @State private var kind = PhotoKind.all
+    /// As fotos do tipo escolhido, guardadas para não percorrer a biblioteca a cada lote da análise.
+    @State private var kindCache: (key: String, ids: Set<String>?) = ("", nil)
     @State private var people: [Person] = []
     @State private var scores: [String: Float] = [:]
     @AppStorage(PeopleSource.defaultsKey) private var peopleSource = PeopleSource.curador.rawValue
@@ -74,7 +77,7 @@ struct MainView: View {
     }
 
     private var filterKey: String {
-        "\(selectedPeople)|\(matchAll)|\(sortByScore)|\(minimumScore)|\(indexer.revision)|\(library.photos?.count ?? 0)|\(peopleSource)"
+        "\(selectedPeople)|\(matchAll)|\(sortByScore)|\(minimumScore)|\(indexer.revision)|\(library.photos?.count ?? 0)|\(peopleSource)|\(kind.rawValue)|\(kind == .favorites ? library.favoriteChanges.count : 0)"
     }
 
     var body: some View {
@@ -146,7 +149,14 @@ struct MainView: View {
             people = indexer.store.people()
             scores = indexer.store.allScores()
             critiqueScores = indexer.store.critiqueScores()
-            source = makeSource()
+            let kind = kind
+            let kindKey = "\(kind.rawValue)|\(library.photos?.count ?? 0)|\(kind == .favorites ? library.favoriteChanges.count : 0)"
+            if kindCache.key != kindKey {
+                let ids = await Task.detached(priority: .userInitiated) { kind.identifiers() }.value
+                guard !Task.isCancelled else { return }
+                kindCache = (kindKey, ids)
+            }
+            source = makeSource(allowed: kindCache.ids)
         }
         .alert("Renomear pessoa", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Nome", text: $newName)
@@ -173,6 +183,14 @@ struct MainView: View {
                 }
                 .help("Fotos com qualquer uma das pessoas, ou só as que têm todas juntas")
             }
+            Picker("Mostrar", selection: $kind) {
+                ForEach(PhotoKind.allCases) { kind in
+                    Label(kind.label, systemImage: kind.systemImage).tag(kind)
+                }
+            }
+            .pickerStyle(.menu)
+            .fixedSize()
+            .help("Mostrar só favoritas, editadas, capturas de tela ou fotos fora de álbuns")
             Picker("Nota mínima", selection: $minimumScore) {
                 Text("Todas").tag(0)
                 ForEach([5, 6, 7, 8], id: \.self) { value in
@@ -195,15 +213,23 @@ struct MainView: View {
         .background(.bar)
     }
 
-    private func makeSource() -> PhotoSource {
+    /// `allowed` são as fotos do tipo escolhido; `nil` quer dizer todas.
+    private func makeSource(allowed: Set<String>?) -> PhotoSource {
         let peopleIDs = selectedPeople
         let fetch: PHFetchResult<PHAsset>?
-        if peopleIDs.isEmpty, minimumScore == 0 {
+        if peopleIDs.isEmpty, minimumScore == 0, allowed == nil {
             fetch = library.photos
         } else {
-            var ids = peopleIDs.isEmpty
-                ? Array(scores.keys)
-                : indexer.store.assetIDs(forPeople: peopleIDs, matchAll: matchAll)
+            var ids: [String]
+            if !peopleIDs.isEmpty {
+                ids = indexer.store.assetIDs(forPeople: peopleIDs, matchAll: matchAll)
+                if let allowed { ids = ids.filter(allowed.contains) }
+            } else if minimumScore > 0 {
+                ids = Array(scores.keys)
+                if let allowed { ids = ids.filter(allowed.contains) }
+            } else {
+                ids = Array(allowed ?? [])
+            }
             if minimumScore > 0 {
                 ids = ids.filter { (scores[$0] ?? -1) >= Float(minimumScore) }
             }
