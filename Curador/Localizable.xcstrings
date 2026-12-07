@@ -491,6 +491,16 @@
         }
       }
     },
+    "Ano": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Year"
+          }
+        }
+      }
+    },
     "Análise": {
       "localizations": {
         "en": {
@@ -1333,12 +1343,12 @@
         }
       }
     },
-    "Filtrar por tipo, câmera e nota": {
+    "Filtrar por tipo, câmera, data e nota": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filter by type, camera and score"
+            "value": "Filter by type, camera, date and score"
           }
         }
       }
@@ -1690,6 +1700,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Too much space above the face"
+          }
+        }
+      }
+    },
+    "Mês": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Month"
           }
         }
       }
@@ -2869,6 +2889,16 @@
         }
       }
     },
+    "Sem ano escolhido, mostra esse mês em todos os anos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "With no year chosen, shows that month across all years"
+          }
+        }
+      }
+    },
     "Sem cor, contraste marcado": {
       "localizations": {
         "en": {
@@ -3089,12 +3119,32 @@
         }
       }
     },
+    "Todos os anos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All years"
+          }
+        }
+      }
+    },
     "Todos os itens": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "All Items"
+          }
+        }
+      }
+    },
+    "Todos os meses": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All months"
           }
         }
       }

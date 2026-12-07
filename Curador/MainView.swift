@@ -50,6 +50,8 @@ struct MainView: View {
     @State private var cameras: CameraIndex?
     @State private var camera = CameraFilter.all
     @State private var cameraCache: (key: String, ids: Set<String>?) = ("", nil)
+    @State private var period = PeriodFilter()
+    @State private var periodCache: (key: String, ids: Set<String>?) = ("", nil)
     @State private var people: [Person] = []
     @State private var scores: [String: Float] = [:]
     @AppStorage(PeopleSource.defaultsKey) private var peopleSource = PeopleSource.curador.rawValue
@@ -81,7 +83,16 @@ struct MainView: View {
     }
 
     private var filterKey: String {
-        "\(selectedPeople)|\(matchAll)|\(sortByScore)|\(minimumScore)|\(indexer.revision)|\(library.photos?.count ?? 0)|\(peopleSource)|\(kind.rawValue)|\(kind == .favorites ? library.favoriteChanges.count : 0)|\(camera.key)"
+        "\(selectedPeople)|\(matchAll)|\(sortByScore)|\(minimumScore)|\(indexer.revision)|\(library.photos?.count ?? 0)|\(peopleSource)|\(kind.rawValue)|\(kind == .favorites ? library.favoriteChanges.count : 0)|\(camera.key)|\(period.key)"
+    }
+
+    /// Anos que têm fotos, do mais recente para o mais antigo (a lista de fotos vem ordenada por data).
+    private var years: [Int] {
+        guard let photos = library.photos, photos.count > 0,
+              let newest = photos.firstObject?.creationDate, let oldest = photos.lastObject?.creationDate else { return [] }
+        let calendar = Calendar.current
+        let first = calendar.component(.year, from: oldest), last = calendar.component(.year, from: newest)
+        return first <= last ? Array((first...last).reversed()) : []
     }
 
     var body: some View {
@@ -133,7 +144,8 @@ struct MainView: View {
                         ToolbarItem {
                             FilterButton(
                                 kind: $kind, camera: $camera, minimumScore: $minimumScore, cameras: cameras,
-                                sortByScore: $sortByScore, matchAll: selectedPeople.count > 1 ? $matchAll : nil
+                                sortByScore: $sortByScore, matchAll: selectedPeople.count > 1 ? $matchAll : nil,
+                                period: $period, years: years
                             )
                         }
                     }
@@ -173,10 +185,18 @@ struct MainView: View {
                 guard !Task.isCancelled else { return }
                 cameraCache = (camera.key, ids)
             }
-            let allowed: Set<String>? = switch (kindCache.ids, cameraCache.ids) {
-            case (let a?, let b?): a.intersection(b)
-            case (let a?, nil): a
-            case (nil, let b): b
+            let period = period
+            let periodKey = "\(period.key)|\(library.photos?.count ?? 0)"
+            if periodCache.key != periodKey {
+                let ids = await Task.detached(priority: .userInitiated) { period.identifiers() }.value
+                guard !Task.isCancelled else { return }
+                periodCache = (periodKey, ids)
+            }
+            // Cada filtro ativo dá um conjunto; vale a interseção deles. `nil` quer dizer sem restrição.
+            var allowed: Set<String>?
+            for ids in [kindCache.ids, cameraCache.ids, periodCache.ids] {
+                guard let ids else { continue }
+                allowed = allowed.map { $0.intersection(ids) } ?? ids
             }
             source = makeSource(allowed: allowed)
         }
