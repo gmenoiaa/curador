@@ -3,3 +3,4 @@ build/
 DerivedData/
 xcuserdata/
 Models/sface/*.onnx
+build.noindex/
