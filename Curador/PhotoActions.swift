@@ -85,7 +85,7 @@ struct PhotoActions: ViewModifier {
                 Button("Gravar") { writeRatings() }
                 Button("Cancelar", role: .cancel) {}
             } message: {
-                Text("A nota de cada uma das \(selection.count) foto(s) selecionadas vira de 1 a 5 estrelas no Fotos: 8,5 ou mais são 5 estrelas; 7,5 são 4; 6,5 são 3; 5,5 são 2; abaixo disso, 1. Vale a nota do Claude quando houver. Fotos sem nota e fotos que já têm estrelas dadas por você não são alteradas. Com o iCloud ligado, a mudança pode ir para os seus outros aparelhos.")
+                Text("A nota de cada uma das \(selection.count) foto(s) selecionadas vira de 1 a 5 estrelas no Fotos: 8,5 ou mais são 5 estrelas; 7,5 são 4; 6,5 são 3; 5,5 são 2; abaixo disso, 1. Fotos sem nota e fotos que já têm estrelas dadas por você não são alteradas. Com o iCloud ligado, a mudança pode ir para os seus outros aparelhos.")
             }
             .confirmationDialog("Remover as estrelas gravadas pelo Curador?", isPresented: $isConfirmingClearRatings) {
                 Button("Remover", role: .destructive) { clearRatings() }
@@ -102,9 +102,8 @@ struct PhotoActions: ViewModifier {
         Task {
             status = String(localized: "Gravando estrelas…")
             defer { status = nil }
-            // Vale a nota do Claude quando a foto tem uma; senão, a nota local.
-            var scores = store.allScores()
-            for (id, value) in store.critiqueScores() { scores[id] = value }
+            // Sempre a nota do próprio app, que existe para todas as fotos e segue um critério só.
+            let scores = store.allScores()
             var stars: [String: Int] = [:]
             for id in chosen {
                 if let score = scores[id] { stars[id] = PhotoScorer.stars(for: score) }
