@@ -129,7 +129,14 @@ struct MainView: View {
                 MomentsView(scores: scores, people: people, focus: Set(selectedPeople), cameras: cameras)
             } else {
                 PhotoGridView(source: source, scores: scores, critiqueScores: critiqueScores)
-                    .safeAreaInset(edge: .top, spacing: 0) { filterBar }
+                    .toolbar {
+                        ToolbarItem {
+                            FilterButton(
+                                kind: $kind, camera: $camera, minimumScore: $minimumScore, cameras: cameras,
+                                sortByScore: $sortByScore, matchAll: selectedPeople.count > 1 ? $matchAll : nil
+                            )
+                        }
+                    }
             }
         }
         // Fotos novas (poucas) são analisadas sozinhas; um volume grande espera o botão.
@@ -197,49 +204,6 @@ struct MainView: View {
         } message: {
             Text("Se já existir alguém com esse nome, as duas pessoas serão unidas.")
         }
-    }
-
-    /// Barra de filtros acima da grade: combinação de pessoas, nota mínima e ordem.
-    private var filterBar: some View {
-        HStack(spacing: 16) {
-            if selectedPeople.count > 1 {
-                Picker("Pessoas", selection: $matchAll) {
-                    Text("Qualquer um").tag(false)
-                    Text("Todos juntos").tag(true)
-                }
-                .help("Fotos com qualquer uma das pessoas, ou só as que têm todas juntas")
-            }
-            Picker("Mostrar", selection: $kind) {
-                ForEach(PhotoKind.allCases) { kind in
-                    Label(kind.label, systemImage: kind.systemImage).tag(kind)
-                }
-            }
-            .pickerStyle(.menu)
-            .fixedSize()
-            .help("Mostrar só favoritas, editadas, capturas de tela ou fotos fora de álbuns")
-            if let cameras, !cameras.makes.isEmpty {
-                CameraMenu(cameras: cameras, selection: $camera)
-            }
-            Picker("Nota mínima", selection: $minimumScore) {
-                Text("Todas").tag(0)
-                ForEach([5, 6, 7, 8], id: \.self) { value in
-                    Text("\(value)+").tag(value)
-                }
-            }
-            .help("Mostrar só fotos com nota a partir deste valor")
-            Spacer()
-            Picker("Ordem", selection: $sortByScore) {
-                Text("Recentes").tag(false)
-                Text("Melhor nota").tag(true)
-            }
-            .help("Ordenar por data ou pela nota")
-        }
-        .pickerStyle(.segmented)
-        .fixedSize(horizontal: false, vertical: true)
-        .controlSize(.small)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(.bar)
     }
 
     /// `allowed` são as fotos do tipo escolhido; `nil` quer dizer todas.

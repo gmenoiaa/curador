@@ -662,30 +662,8 @@ struct MomentDetailView: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Spacer(minLength: 0)
-            }
-            HStack(spacing: 12) {
-                Picker("Mostrar", selection: $kind) {
-                    ForEach(PhotoKind.allCases) { kind in
-                        Label(kind.label, systemImage: kind.systemImage).tag(kind)
-                    }
-                }
-                .pickerStyle(.menu)
-                .fixedSize()
-                .help("Mostrar só favoritas, editadas, capturas de tela ou fotos fora de álbuns")
-                if let momentCameras, !momentCameras.makes.isEmpty {
-                    CameraMenu(cameras: momentCameras, selection: $camera)
-                }
-                Picker("Nota mínima", selection: $minimumScore) {
-                    Text("Todas").tag(0)
-                    ForEach([5, 6, 7, 8], id: \.self) { value in
-                        Text("\(value)+").tag(value)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .fixedSize()
-                .help("Mostrar só fotos com nota a partir deste valor")
-                Spacer(minLength: 0)
                 Button("Título…", systemImage: "pencil") { isEditingTitle = true }
+                    .fixedSize()
                     .help("Editar o título e a ocasião deste momento, ou pedir uma sugestão ao Claude")
             }
             }
@@ -694,6 +672,11 @@ struct MomentDetailView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(.bar)
+        }
+        .toolbar {
+            ToolbarItem {
+                FilterButton(kind: $kind, camera: $camera, minimumScore: $minimumScore, cameras: momentCameras)
+            }
         }
         .confirmationDialog("Enviar fotos deste momento para a Anthropic?", isPresented: $isConfirmingSend) {
             Button("Enviar") {

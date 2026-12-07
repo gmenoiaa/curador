@@ -1333,6 +1333,36 @@
         }
       }
     },
+    "Filtrar por tipo, câmera e nota": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter by type, camera and score"
+          }
+        }
+      }
+    },
+    "Filtros": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filters"
+          }
+        }
+      }
+    },
+    "Filtros (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filters (%lld)"
+          }
+        }
+      }
+    },
     "Fora de álbuns": {
       "localizations": {
         "en": {
@@ -1489,6 +1519,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "API usage limit reached. Try again in a moment."
+          }
+        }
+      }
+    },
+    "Limpar filtros": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear filters"
           }
         }
       }
