@@ -80,6 +80,8 @@ final class FaceIndexer {
     /// Fotos tentadas que não puderam ser lidas (em geral, só no iCloud).
     private(set) var failed = 0
     private(set) var faceCount = 0
+    /// Fotos com nota cuja nitidez ainda vem da medida antiga (foto inteira).
+    private(set) var outdated = 0
     private(set) var total = 0
     /// Muda sempre que pessoas ou grupos mudam; as telas observam para recarregar.
     private(set) var revision = 0
@@ -102,6 +104,7 @@ final class FaceIndexer {
         processed = counts.assets
         failed = counts.failed
         faceCount = counts.faces
+        outdated = counts.outdated
     }
 
     func touch() { revision += 1 }
@@ -123,7 +126,8 @@ final class FaceIndexer {
     }
 
     /// `retryFailed` inclui as fotos que já foram tentadas e não puderam ser lidas.
-    func start(photos: PHFetchResult<PHAsset>, retryFailed: Bool = false) {
+    /// `refreshOutdated` refaz a nota das fotos medidas com a nitidez antiga.
+    func start(photos: PHFetchResult<PHAsset>, retryFailed: Bool = false, refreshOutdated: Bool = false) {
         guard !isRunning else { return }
         isRunning = true
         total = photos.count
@@ -135,11 +139,16 @@ final class FaceIndexer {
             // Cada foto precisa de duas coisas: rostos indexados e nota. Só refaz o que falta.
             let facesDone = store.processedAssetIDs(includingFailed: !retryFailed)
             let scoresDone = store.scoredAssetIDs(includingFailed: !retryFailed)
+            let stale = refreshOutdated ? store.outdatedSharpnessAssetIDs() : []
             var pending: [(asset: PHAsset, needFaces: Bool)] = []
             photos.enumerateObjects { asset, _, _ in
                 let id = asset.localIdentifier
                 let needFaces = !facesDone.contains(id)
-                if needFaces || !scoresDone.contains(id) { pending.append((asset, needFaces)) }
+                if needFaces || !scoresDone.contains(id) || stale.contains(id) { pending.append((asset, needFaces)) }
+            }
+            // As mais recentes primeiro: são as que mais interessam enquanto o resto é refeito.
+            if refreshOutdated {
+                pending.sort { ($0.asset.creationDate ?? .distantPast) > ($1.asset.creationDate ?? .distantPast) }
             }
 
             let engine = ClusterEngine(store: store, threshold: threshold)
@@ -186,6 +195,8 @@ final class FaceIndexer {
                                 newFaces += 1
                             }
                         }
+                        // Se a foto não pôde ser lida agora, a nota que ela já tinha fica como está.
+                        if analysis == nil, stale.contains(assetID) { continue }
                         store.insertScore(assetID: assetID, score: analysis?.score)
                     }
                     engine.flush()
@@ -199,6 +210,7 @@ final class FaceIndexer {
                     self.processed = counts.assets
                     self.failed = counts.failed
                     self.faceCount = counts.faces
+                    self.outdated = counts.outdated
                     if refresh { self.revision += 1 }
                 }
             }

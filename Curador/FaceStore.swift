@@ -91,6 +91,11 @@ final class FaceStore: @unchecked Sendable {
             face REAL, utility INTEGER, notes TEXT, raw_aesthetics REAL, raw_sharpness REAL);
         """)
 
+        // Notas gravadas antes da nitidez por região ficam marcadas com a versão 1.
+        if query("SELECT 1 FROM pragma_table_info('scores') WHERE name = 'sharpness_version'") { _ in 1 }.isEmpty {
+            exec("ALTER TABLE scores ADD COLUMN sharpness_version INTEGER NOT NULL DEFAULT 1")
+        }
+
         // Vetores de outro modelo não são comparáveis: o índice recomeça do zero.
         let version = query("PRAGMA user_version") { sqlite3_column_int($0, 0) }.first ?? 0
         if version != SFaceEmbedder.version {
@@ -110,11 +115,14 @@ final class FaceStore: @unchecked Sendable {
     }
 
     /// `assets` são as fotos com nota; `failed`, as que foram tentadas mas não puderam ser lidas.
-    func counts() -> (assets: Int, failed: Int, faces: Int) {
+    /// `outdated` são as fotos com nota cuja nitidez ainda é a da medida antiga.
+    func counts() -> (assets: Int, failed: Int, faces: Int, outdated: Int) {
+        let outdated = query("SELECT COUNT(*) FROM scores WHERE overall IS NOT NULL AND sharpness_version < ?",
+                             [PhotoScorer.sharpnessVersion]) { Int(sqlite3_column_int64($0, 0)) }.first ?? 0
         let assets = query("SELECT COUNT(*) FROM scores WHERE overall IS NOT NULL") { Int(sqlite3_column_int64($0, 0)) }.first ?? 0
         let failed = query("SELECT COUNT(*) FROM scores WHERE overall IS NULL") { Int(sqlite3_column_int64($0, 0)) }.first ?? 0
         let faces = query("SELECT COUNT(*) FROM faces") { Int(sqlite3_column_int64($0, 0)) }.first ?? 0
-        return (assets, failed, faces)
+        return (assets, failed, faces, outdated)
     }
 
     func transaction(_ body: () -> Void) {
@@ -162,18 +170,26 @@ final class FaceStore: @unchecked Sendable {
         Set(query("SELECT asset_id FROM scores" + (includingFailed ? "" : " WHERE overall IS NOT NULL")) { Self.text($0, 0) })
     }
 
+    /// Fotos com nota cuja nitidez foi medida com uma versão antiga.
+    func outdatedSharpnessAssetIDs() -> Set<String> {
+        Set(query("SELECT asset_id FROM scores WHERE overall IS NOT NULL AND sharpness_version < ?",
+                  [PhotoScorer.sharpnessVersion]) { Self.text($0, 0) })
+    }
+
     /// `score` nulo registra que a foto foi tentada mas não pôde ser lida.
     func insertScore(assetID: String, score: PhotoScore?) {
         run("""
         INSERT OR REPLACE INTO scores
-            (asset_id, overall, aesthetics, framing, sharpness, face, utility, notes, raw_aesthetics, raw_sharpness)
-        VALUES (?,?,?,?,?,?,?,?,?,?)
+            (asset_id, overall, aesthetics, framing, sharpness, face, utility, notes, raw_aesthetics, raw_sharpness,
+             sharpness_version)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)
         """, [
             assetID, score.map { Double($0.overall) }, score.map { Double($0.aesthetics) },
             score.map { Double($0.framing) }, score.map { Double($0.sharpness) },
             score?.face.map { Double($0) }, score.map { $0.isUtility ? 1 : 0 },
             score.map { $0.notes.joined(separator: "\n") },
             score.map { Double($0.rawAesthetics) }, score.map { Double($0.rawSharpness) },
+            PhotoScorer.sharpnessVersion,
         ])
     }
 
@@ -182,18 +198,18 @@ final class FaceStore: @unchecked Sendable {
         let current = query("SELECT value FROM meta WHERE key = 'calibration'") { Self.text($0, 0) }.first
         guard current != String(PhotoScorer.calibration) else { return }
         let rows = query("""
-        SELECT asset_id, raw_aesthetics, raw_sharpness, framing, face, utility
+        SELECT asset_id, raw_aesthetics, raw_sharpness, framing, face, utility, sharpness_version
         FROM scores WHERE overall IS NOT NULL
         """) {
             (Self.text($0, 0), Float(sqlite3_column_double($0, 1)), Float(sqlite3_column_double($0, 2)),
              Float(sqlite3_column_double($0, 3)),
              sqlite3_column_type($0, 4) == SQLITE_NULL ? nil : Float(sqlite3_column_double($0, 4)),
-             sqlite3_column_int($0, 5) != 0)
+             sqlite3_column_int($0, 5) != 0, Int(sqlite3_column_int($0, 6)))
         }
         transaction {
-            for (id, rawAesthetics, rawSharpness, framing, face, utility) in rows {
+            for (id, rawAesthetics, rawSharpness, framing, face, utility, version) in rows {
                 let aesthetics = PhotoScorer.aestheticsScore(raw: rawAesthetics)
-                let sharpness = PhotoScorer.sharpnessScore(raw: rawSharpness)
+                let sharpness = PhotoScorer.sharpnessScore(raw: rawSharpness, version: version)
                 let overall = PhotoScorer.overallScore(
                     aesthetics: aesthetics, framing: framing, sharpness: sharpness, face: face,
                     isUtility: utility, rawAesthetics: rawAesthetics
@@ -210,7 +226,9 @@ final class FaceStore: @unchecked Sendable {
     /// Registra no log a distribuição das medidas, para calibrar a nota.
     func logScoreStatistics() {
         func percentiles(_ column: String) -> String {
-            let values = query("SELECT \(column) FROM scores WHERE overall IS NOT NULL AND utility = 0 AND \(column) IS NOT NULL ORDER BY 1") {
+            // A nitidez só é comparável entre fotos medidas com a versão atual.
+            let current = column.contains("raw_sharpness") ? " AND sharpness_version = \(PhotoScorer.sharpnessVersion)" : ""
+            let values = query("SELECT \(column) FROM scores WHERE overall IS NOT NULL AND utility = 0 AND \(column) IS NOT NULL\(current) ORDER BY 1") {
                 sqlite3_column_double($0, 0)
             }
             guard !values.isEmpty else { return "\(column): vazio" }

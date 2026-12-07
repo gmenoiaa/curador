@@ -331,11 +331,23 @@ private struct IndexingStatusView: View {
                     .controlSize(.small)
                     .help("Tenta de novo as fotos que não puderam ser lidas. As que só estão no iCloud são baixadas, se isso estiver permitido nos Ajustes. Pode levar horas.")
                 }
+                if indexer.outdated > 0 {
+                    Button("Atualizar a nitidez de \(indexer.outdated.formatted()) fotos") {
+                        if let photos = library.photos { indexer.start(photos: photos, refreshOutdated: true) }
+                    }
+                    .controlSize(.small)
+                    .help("A nitidez passou a ser medida só nas regiões em foco, para não descontar fundos desfocados de propósito. Refaz a nota das fotos medidas do jeito antigo, das mais recentes para as mais antigas. Pode levar horas; dá para pausar e continuar depois.")
+                }
             } else {
                 ProgressView(value: Double(min(indexer.processed, total)), total: Double(max(total, 1)))
                 Text(summary(total: total, done: false))
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if indexer.isRunning, indexer.outdated > 0 {
+                    Text("Nitidez a atualizar: \(indexer.outdated.formatted()) fotos")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 HStack {
                     if indexer.isRunning {
                         Button("Pausar análise") { indexer.pause() }

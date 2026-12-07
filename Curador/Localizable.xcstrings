@@ -361,6 +361,16 @@
         }
       }
     },
+    "A nitidez passou a ser medida só nas regiões em foco, para não descontar fundos desfocados de propósito. Refaz a nota das fotos medidas do jeito antigo, das mais recentes para as mais antigas. Pode levar horas; dá para pausar e continuar depois.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharpness is now measured only in the in-focus regions, so intentionally blurred backgrounds are not penalized. Rescores photos measured the old way, from newest to oldest. It may take hours; you can pause and resume later."
+          }
+        }
+      }
+    },
     "A resposta do Claude veio em um formato inesperado. Tente de novo.": {
       "localizations": {
         "en": {
@@ -629,6 +639,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Assign to an already named person"
+          }
+        }
+      }
+    },
+    "Atualizar a nitidez de %@ fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update sharpness of %@ photos"
           }
         }
       }
@@ -1710,6 +1730,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sharpness"
+          }
+        }
+      }
+    },
+    "Nitidez a atualizar: %@ fotos": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharpness to update: %@ photos"
           }
         }
       }

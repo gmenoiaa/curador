@@ -50,8 +50,8 @@ enum PhotoScorer {
         let rawAesthetics = aestheticScore ?? 0
         let aesthetics = aestheticsScore(raw: rawAesthetics)
 
-        let variance = laplacianVariance(pixels)
-        let sharpness = sharpnessScore(raw: variance)
+        let variance = peakLaplacianVariance(pixels)
+        let sharpness = sharpnessScore(raw: variance, version: sharpnessVersion)
         if sharpness < 3.5 { notes.append("Pouca nitidez") }
 
         var faceScore: Float?
@@ -89,9 +89,19 @@ enum PhotoScorer {
         raw >= 0.3 ? clamp(3.5 + (raw - 0.3) * 13.3) : clamp(3.5 + (raw - 0.3) * 4)
     }
 
-    static func sharpnessScore(raw variance: Float) -> Float {
-        // Em ~35 mil fotos: log10 p5 2,40 · p50 3,37 · p95 4,10.
-        clamp((log10(variance + 1) - 2.0) / 2.2 * 10)
+    /// Versão da medida de nitidez. A 1 media a foto inteira, e um fundo desfocado de propósito
+    /// derrubava a nota; a 2 mede só as regiões mais nítidas. Fotos medidas com a versão antiga
+    /// mantêm a nota até serem refeitas.
+    static let sharpnessVersion = 2
+
+    static func sharpnessScore(raw variance: Float, version: Int) -> Float {
+        if version < 2 {
+            // Foto inteira. Em ~35 mil fotos: log10 p5 2,40 · p50 3,37 · p95 4,10.
+            return clamp((log10(variance + 1) - 2.0) / 2.2 * 10)
+        }
+        // Regiões mais nítidas: a medida fica maior que a da foto inteira (estimado em ~0,6 no log10).
+        // Ponto de partida, ainda não calibrado com a distribuição real.
+        return clamp((log10(variance + 1) - 2.6) / 2.2 * 10)
     }
 
     static func overallScore(
@@ -172,8 +182,10 @@ enum PhotoScorer {
         return clamp(score)
     }
 
-    /// Variância do laplaciano em uma versão reduzida em tons de cinza: quanto maior, mais nítida.
-    private static func laplacianVariance(_ image: RGBAImage) -> Float {
+    /// Variância do laplaciano nas regiões mais nítidas de uma versão reduzida em tons de cinza.
+    /// A foto é dividida em blocos e conta a média do oitavo mais nítido: o que está em foco
+    /// define a nota, e o que está desfocado (fundo, primeiro plano) não desconta.
+    private static func peakLaplacianVariance(_ image: RGBAImage) -> Float {
         let step = max(1, max(image.width, image.height) / 512)
         let width = image.width / step, height = image.height / step
         guard width > 2, height > 2 else { return 0 }
@@ -191,20 +203,36 @@ enum PhotoScorer {
             }
         }
 
-        var sum: Float = 0, sumSquares: Float = 0
+        // Blocos de 1/8 do lado maior (64 px em uma imagem de 512).
+        let cell = max(8, max(width, height) / 8)
+        let columns = max(1, (width - 2) / cell), rows = max(1, (height - 2) / cell)
+        var variances: [Float] = []
+        variances.reserveCapacity(columns * rows)
         gray.withUnsafeBufferPointer { g in
-            for y in 1..<(height - 1) {
-                for x in 1..<(width - 1) {
-                    let i = y * width + x
-                    let value = g[i - 1] + g[i + 1] + g[i - width] + g[i + width] - 4 * g[i]
-                    sum += value
-                    sumSquares += value * value
+            for row in 0..<rows {
+                for column in 0..<columns {
+                    let x0 = 1 + column * cell, y0 = 1 + row * cell
+                    let x1 = min(width - 1, x0 + cell), y1 = min(height - 1, y0 + cell)
+                    guard x1 > x0, y1 > y0 else { continue }
+                    var sum: Float = 0, sumSquares: Float = 0
+                    for y in y0..<y1 {
+                        for x in x0..<x1 {
+                            let i = y * width + x
+                            let value = g[i - 1] + g[i + 1] + g[i - width] + g[i + width] - 4 * g[i]
+                            sum += value
+                            sumSquares += value * value
+                        }
+                    }
+                    let count = Float((x1 - x0) * (y1 - y0))
+                    let mean = sum / count
+                    variances.append(sumSquares / count - mean * mean)
                 }
             }
         }
-        let count = Float((width - 2) * (height - 2))
-        let mean = sum / count
-        return sumSquares / count - mean * mean
+        guard !variances.isEmpty else { return 0 }
+        variances.sort(by: >)
+        let top = variances.prefix(max(1, variances.count / 8))
+        return top.reduce(0, +) / Float(top.count)
     }
 
     private static func clamp(_ value: Float) -> Float {
