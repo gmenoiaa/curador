@@ -548,7 +548,8 @@ struct PhotoDetailView: View {
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                 critiqueList(String(localized: "Pontos fortes"), items: critique.strengths, icon: "hand.thumbsup")
-                critiqueList(String(localized: "Para melhorar"), items: critique.improvements, icon: "wand.and.stars")
+                critiqueList(String(localized: "Aplicado na proposta"), items: critique.improvements, icon: "wand.and.stars")
+                critiqueList(String(localized: "Fora do alcance do Curador"), items: critique.beyond ?? [], icon: "hand.raised")
             }
         }
     }

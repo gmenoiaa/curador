@@ -551,6 +551,16 @@
         }
       }
     },
+    "Aplicado na proposta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applied in the proposal"
+          }
+        }
+      }
+    },
     "Aplicando o tratamento: %lld de %lld…": {
       "localizations": {
         "en": {
@@ -689,6 +699,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download photos that are not on this Mac from iCloud"
+          }
+        }
+      }
+    },
+    "Brilho da pele": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skin shine"
           }
         }
       }
@@ -1029,6 +1049,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reduced copies of this photo will be sent to the Anthropic API: first the original, for Claude to assess and suggest adjustments, then the result, for Claude to check and correct. That is two calls, billed to your Anthropic account."
+          }
+        }
+      }
+    },
+    "Definição": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clarity"
           }
         }
       }
@@ -1379,6 +1409,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not in an Album"
+          }
+        }
+      }
+    },
+    "Fora do alcance do Curador": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beyond what Curador can edit"
           }
         }
       }
@@ -2380,16 +2420,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "For each of the %lld most recent untitled moments, up to %lld downsized photos will be sent to the Anthropic API, along with the place, the date and the names you gave to people. Usage is billed to your Anthropic account."
-          }
-        }
-      }
-    },
-    "Para melhorar": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To improve"
           }
         }
       }

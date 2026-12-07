@@ -16,6 +16,8 @@ struct SuggestedAdjustments: Codable, Equatable {
     var vignette: Int
     /// Ausente em sugestões salvas por versões anteriores.
     var fill: Int?
+    var clarity: Int?
+    var shine: Int?
     var reason: String
 
     var adjustments: Adjustments {
@@ -23,7 +25,8 @@ struct SuggestedAdjustments: Codable, Equatable {
         return Adjustments(
             exposure: unit(exposure), contrast: unit(contrast), highlights: unit(highlights), shadows: unit(shadows),
             saturation: unit(saturation), vibrance: unit(vibrance), temperature: unit(temperature), tint: unit(tint),
-            sharpness: unit(sharpness), vignette: unit(vignette), fill: unit(fill ?? 0)
+            sharpness: unit(sharpness), vignette: unit(vignette), fill: unit(fill ?? 0),
+            clarity: unit(clarity ?? 0), shine: unit(shine ?? 0)
         ).clamped()
     }
 
@@ -35,13 +38,17 @@ struct SuggestedAdjustments: Codable, Equatable {
     tint: positivo puxa para o magenta, negativo para o verde. sharpness e vignette: de 0 a 100. \
     fill: de 0 a 100, clareia só as regiões escuras da foto (pessoas contra a luz, palco) sem mexer nas claras; \
     quando só uma parte da foto está escura, prefira fill a exposure ou shadows, que clareiam tudo e lavam o fundo. \
+    clarity: de 0 a 100, contraste local que dá volume e profundidade a rostos e texturas sem endurecer a foto toda. \
+    shine: de 0 a 100, atenua o brilho da pele (testa, nariz, bochechas) só dentro dos rostos; em foto sem rosto não faz nada. \
+    vignette escurece as bordas em volta do rosto ou do assunto principal, não do centro da imagem. \
+    Todos os ajustes valem para a foto inteira, exceto fill, shine e vignette; não há pincel nem retoque por região. \
     Seja contido: a maioria das fotos pede valores entre -30 e 30, e muitas só precisam de dois ou três ajustes. \
     Preserve tons de pele naturais e não tente compensar o que edição não resolve (foco, tremido).
     """
 
     static let schema: [String: Any] = {
         var properties: [String: Any] = [:]
-        let names = ["exposure", "contrast", "highlights", "shadows", "saturation", "vibrance", "temperature", "tint", "sharpness", "vignette", "fill"]
+        let names = ["exposure", "contrast", "highlights", "shadows", "saturation", "vibrance", "temperature", "tint", "sharpness", "vignette", "fill", "clarity", "shine"]
         for name in names { properties[name] = ["type": "integer"] }
         properties["reason"] = ["type": "string", "description": "O que os ajustes corrigem, em uma ou duas frases"]
         return [
@@ -78,6 +85,8 @@ struct PhotoCritique: Codable, Equatable {
     var summary: String
     var strengths: [String]
     var improvements: [String]
+    /// O que melhoraria a foto mas os controles do app não fazem. Ausente em críticas antigas.
+    var beyond: [String]?
     var crop: Crop
     /// Ausente em críticas salvas por versões anteriores.
     var adjustments: SuggestedAdjustments?
@@ -239,6 +248,10 @@ enum ClaudeCritic {
     Para o corte: use coordenadas normalizadas de 0 a 1 com origem no canto superior esquerdo da imagem. \
     Só recomende corte se ele melhorar claramente o enquadramento sem cortar pessoas; caso contrário, \
     devolva recommended=false com o retângulo da imagem inteira (0, 0, 1, 1).
+    As suas sugestões são aplicadas pelo app exatamente como você as devolver em adjustments e crop. Por isso, \
+    em improvements liste só o que você de fato fez nesses campos, em palavras simples (ex.: "vinheta leve em volta \
+    do rosto" se vignette > 0). O que melhoraria a foto mas esses controles não alcançam (retoque de objetos, \
+    desfoque de fundo, foco, expressão) vai em beyond, e não em improvements.
 
     \(SuggestedAdjustments.guidance)
     """
@@ -279,11 +292,12 @@ enum ClaudeCritic {
                 "moment": number("Momento e expressões, de 0 a 10"),
                 "summary": ["type": "string", "description": "Avaliação em uma ou duas frases"],
                 "strengths": list("Até três pontos fortes"),
-                "improvements": list("Até três sugestões de melhoria na edição"),
+                "improvements": list("Até três melhorias que você aplicou em adjustments ou crop"),
+                "beyond": list("Até duas melhorias fora do alcance dos controles; lista vazia se não houver"),
                 "crop": crop,
                 "adjustments": SuggestedAdjustments.schema,
             ],
-            "required": ["overall", "composition", "lighting", "moment", "summary", "strengths", "improvements", "crop", "adjustments"],
+            "required": ["overall", "composition", "lighting", "moment", "summary", "strengths", "improvements", "beyond", "crop", "adjustments"],
             "additionalProperties": false,
         ]
     }()

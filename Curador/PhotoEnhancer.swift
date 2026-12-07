@@ -90,6 +90,8 @@ final class PhotoEnhancer: @unchecked Sendable {
     /// Arquivo RAW usado como fonte, quando o usuário escolheu trabalhar a partir dele.
     private let rawURL: URL?
     private let lightFilters: [CIFilter]
+    /// Rostos e centro do assunto, para os ajustes por região (brilho da pele, vinheta).
+    let subject: SubjectContext
 
     /// A edição parte do arquivo RAW da câmera, e não da versão JPEG.
     var usesRAW: Bool { rawURL != nil }
@@ -187,23 +189,56 @@ final class PhotoEnhancer: @unchecked Sendable {
         }
         tiltDegrees = tilt
 
-        var crop: CGRect?
-        let leveled = Self.straighten(small, degrees: tilt)
-        if let image = Self.context.createCGImage(leveled, from: leveled.extent) {
-            let handler = VNImageRequestHandler(cgImage: image)
-            let faces = VNDetectFaceRectanglesRequest()
-            let saliency = VNGenerateAttentionBasedSaliencyImageRequest()
-            try? handler.perform([faces])
-            try? handler.perform([saliency])
-            func topOrigin(_ box: CGRect) -> CGRect {
-                CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
-            }
-            crop = CropAdvisor.suggest(
-                faces: (faces.results ?? []).map { topOrigin($0.boundingBox) },
-                salient: (saliency.results?.first?.salientObjects ?? []).map { topOrigin($0.boundingBox) }
-            )
+        // Rostos e assunto na imagem como ela é: os ajustes de cor agem antes de nivelar e cortar.
+        let found = Self.detectSubject(small)
+        var context = SubjectContext()
+        context.faces = found.faces.map { rect in
+            SubjectContext.Face(rect: rect, luminance: Self.meanLuminance(small, in: rect))
         }
-        cropRect = crop
+        let boxes = found.faces.isEmpty ? found.salient : found.faces
+        if let first = boxes.first {
+            let union = boxes.dropFirst().reduce(first) { $0.union($1) }
+            context.center = CGPoint(x: union.midX, y: union.midY)
+        }
+        subject = context
+
+        // O corte é sugerido sobre a imagem já nivelada.
+        let forCrop = tilt == nil ? found : Self.detectSubject(Self.straighten(small, degrees: tilt))
+        cropRect = CropAdvisor.suggest(faces: forCrop.faces, salient: forCrop.salient)
+    }
+
+    /// Rostos e regiões de atenção, em caixas normalizadas com origem no topo.
+    private static func detectSubject(_ image: CIImage) -> (faces: [CGRect], salient: [CGRect]) {
+        guard let rendered = context.createCGImage(image, from: image.extent) else { return ([], []) }
+        let handler = VNImageRequestHandler(cgImage: rendered)
+        let faces = VNDetectFaceRectanglesRequest()
+        let saliency = VNGenerateAttentionBasedSaliencyImageRequest()
+        try? handler.perform([faces])
+        try? handler.perform([saliency])
+        func topOrigin(_ box: CGRect) -> CGRect {
+            CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
+        }
+        return (
+            (faces.results ?? []).map { topOrigin($0.boundingBox) },
+            (saliency.results?.first?.salientObjects ?? []).map { topOrigin($0.boundingBox) }
+        )
+    }
+
+    /// Luminância média (0–1) de uma região normalizada com origem no topo.
+    private static func meanLuminance(_ image: CIImage, in rect: CGRect) -> Double {
+        let extent = image.extent
+        let region = CGRect(
+            x: extent.minX + rect.minX * extent.width, y: extent.minY + (1 - rect.maxY) * extent.height,
+            width: rect.width * extent.width, height: rect.height * extent.height
+        ).intersection(extent)
+        guard !region.isEmpty else { return 0.5 }
+        let average = image.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: region)])
+        var pixel = [UInt8](repeating: 0, count: 4)
+        context.render(
+            average, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
+            format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)
+        )
+        return (0.299 * Double(pixel[0]) + 0.587 * Double(pixel[1]) + 0.114 * Double(pixel[2])) / 255
     }
 
     /// A foto tem uma edição feita por este app, que pode ser desfeita com segurança?
@@ -245,7 +280,7 @@ final class PhotoEnhancer: @unchecked Sendable {
                 image = filter.outputImage ?? image
             }
         }
-        image = adjustments.apply(to: image)
+        image = adjustments.apply(to: image, subject: subject)
         // A dose mistura o resultado com a imagem de partida.
         if intensity < 1, options.hasTone {
             image = base.applyingFilter("CIDissolveTransition", parameters: [

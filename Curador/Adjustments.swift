@@ -1,5 +1,19 @@
 import CoreImage
 
+/// O que se sabe do assunto da foto, para os ajustes que agem por região.
+/// Coordenadas normalizadas (0–1) com origem no topo, relativas à imagem antes de nivelar e cortar.
+struct SubjectContext {
+    struct Face {
+        var rect: CGRect
+        /// Luminância média do rosto (0–1), medida na imagem de partida.
+        var luminance: Double
+    }
+
+    var faces: [Face] = []
+    /// Centro dos rostos ou, sem rostos, do assunto principal.
+    var center: CGPoint?
+}
+
 /// Ajustes manuais de luz e cor. Todos os valores vão de −1 a 1 (0 = sem mudança).
 struct Adjustments: Codable, Equatable {
     /// 1 equivale a +2 pontos de exposição.
@@ -22,6 +36,10 @@ struct Adjustments: Codable, Equatable {
     var vignette = 0.0
     /// De 0 a 1: clareia só as regiões escuras (pessoas contra a luz, palco), sem estourar o fundo.
     var fill = 0.0
+    /// De 0 a 1: contraste local, dá volume e profundidade sem mexer no contraste geral.
+    var clarity = 0.0
+    /// De 0 a 1: atenua o brilho da pele (testa, nariz) dentro dos rostos encontrados.
+    var shine = 0.0
 
     var isNeutral: Bool { self == Adjustments() }
 
@@ -43,6 +61,8 @@ struct Adjustments: Codable, Equatable {
         Parameter(id: "vibrance", label: String(localized: "Vibração"), keyPath: \.vibrance, range: -1...1),
         Parameter(id: "temperature", label: String(localized: "Temperatura"), keyPath: \.temperature, range: -1...1),
         Parameter(id: "tint", label: String(localized: "Matiz"), keyPath: \.tint, range: -1...1),
+        Parameter(id: "clarity", label: String(localized: "Definição"), keyPath: \.clarity, range: 0...1),
+        Parameter(id: "shine", label: String(localized: "Brilho da pele"), keyPath: \.shine, range: 0...1),
         Parameter(id: "sharpness", label: String(localized: "Nitidez"), keyPath: \.sharpness, range: 0...1),
         Parameter(id: "vignette", label: String(localized: "Vinheta"), keyPath: \.vignette, range: 0...1),
     ]
@@ -66,10 +86,15 @@ struct Adjustments: Codable, Equatable {
         return result.clamped()
     }
 
-    func apply(to image: CIImage) -> CIImage {
+    func apply(to image: CIImage, subject: SubjectContext? = nil) -> CIImage {
         guard !isNeutral else { return image }
         let extent = image.extent
         var output = image
+
+        // Brilho da pele vem primeiro: os limiares foram medidos na imagem de partida.
+        if shine > 0, let faces = subject?.faces, !faces.isEmpty {
+            output = reduceShine(output, faces: faces)
+        }
 
         func filter(_ name: String, _ parameters: [String: Any]) {
             var all = parameters
@@ -120,19 +145,83 @@ struct Adjustments: Codable, Equatable {
         if vibrance != 0 {
             filter("CIVibrance", ["inputAmount": vibrance])
         }
+        if clarity > 0 {
+            // Máscara de nitidez de raio largo: realça o contraste entre regiões vizinhas, não os detalhes finos.
+            filter("CIUnsharpMask", [
+                kCIInputRadiusKey: max(extent.width, extent.height) / 45,
+                kCIInputIntensityKey: clarity * 0.6,
+            ])
+        }
         if sharpness > 0 {
             filter("CISharpenLuminance", [kCIInputSharpnessKey: sharpness * 1.2])
         }
         if vignette > 0 {
-            // Escurecimento centrado na imagem, proporcional ao tamanho dela.
+            // Escurecimento em volta do assunto (ou do centro da imagem, se não há assunto conhecido).
+            let center = subject?.center ?? CGPoint(x: 0.5, y: 0.5)
             filter("CIVignetteEffect", [
-                kCIInputCenterKey: CIVector(x: extent.midX, y: extent.midY),
+                kCIInputCenterKey: CIVector(
+                    x: extent.minX + center.x * extent.width, y: extent.minY + (1 - center.y) * extent.height
+                ),
                 kCIInputRadiusKey: hypot(extent.width, extent.height) / 2,
                 kCIInputIntensityKey: vignette * 0.7,
                 "inputFalloff": 0.6,
             ])
         }
         return output
+    }
+
+    /// Escurece e devolve cor só aos pontos mais claros de cada rosto. A máscara é uma elipse sobre
+    /// o rosto (sem mapa de pele), então pode pegar também óculos ou dentes muito claros.
+    private func reduceShine(_ image: CIImage, faces: [SubjectContext.Face]) -> CIImage {
+        let extent = image.extent
+        let gray = image.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
+        var mask = CIImage(color: .black).cropped(to: extent)
+        for face in faces {
+            // O brilho é relativo ao tom da pele: começa um pouco acima da média do rosto.
+            let low = min(0.85, max(0.35, face.luminance * 1.3))
+            let span = 0.18
+            let highlights = gray
+                .applyingFilter("CIColorMatrix", parameters: [
+                    "inputRVector": CIVector(x: 1 / span, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 1 / span, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 1 / span, w: 0),
+                    "inputBiasVector": CIVector(x: -low / span, y: -low / span, z: -low / span, w: 0),
+                ])
+                .applyingFilter("CIColorClamp")
+
+            // Elipse sobre o rosto, esticada para cima para cobrir a testa.
+            let rect = CGRect(
+                x: extent.minX + face.rect.minX * extent.width,
+                y: extent.minY + (1 - face.rect.maxY) * extent.height,
+                width: face.rect.width * extent.width, height: face.rect.height * extent.height * 1.3
+            )
+            let radius = rect.width / 2
+            let ellipse = CIFilter(name: "CIRadialGradient", parameters: [
+                kCIInputCenterKey: CIVector(x: 0, y: 0),
+                "inputRadius0": radius * 0.75, "inputRadius1": radius * 1.05,
+                "inputColor0": CIColor.white, "inputColor1": CIColor.black,
+            ])?.outputImage?
+                .transformed(by: CGAffineTransform(scaleX: 1, y: rect.height / rect.width))
+                .transformed(by: CGAffineTransform(translationX: rect.midX, y: rect.midY))
+                .cropped(to: extent)
+            guard let ellipse else { continue }
+            let faceMask = highlights.applyingFilter("CIMultiplyCompositing", parameters: [
+                kCIInputBackgroundImageKey: ellipse,
+            ])
+            mask = faceMask.applyingFilter("CIMaximumCompositing", parameters: [kCIInputBackgroundImageKey: mask])
+        }
+        // Borda suave, para a correção não desenhar manchas.
+        let width = faces.map { $0.rect.width * extent.width }.max() ?? extent.width / 4
+        mask = mask.clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: max(1, width / 60)])
+            .cropped(to: extent)
+
+        let tamed = image
+            .applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: -0.9 * shine])
+            .applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1 + 0.25 * shine])
+        return tamed.applyingFilter("CIBlendWithMask", parameters: [
+            kCIInputBackgroundImageKey: image, kCIInputMaskImageKey: mask,
+        ]).cropped(to: extent)
     }
 }
 
