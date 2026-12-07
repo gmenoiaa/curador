@@ -13,6 +13,12 @@ struct EnhancementOptions: Codable, Equatable {
     var customCrop: CGRect?
     /// Ajustes manuais (controles deslizantes, estilo ou sugestão do Claude).
     var adjustments = Adjustments()
+    /// Dose de luz e cor (automático e ajustes), de 0 a 1: 1 aplica por inteiro, 0 deixa como o original.
+    /// Corte e nivelamento não dependem dela.
+    var intensity = 1.0
+
+    /// Há alguma mudança de luz ou cor a dosar?
+    var hasTone: Bool { light || !adjustments.isNeutral }
 
     var isEmpty: Bool { !light && !level && !crop && adjustments.isNeutral }
 }
@@ -224,11 +230,15 @@ final class PhotoEnhancer: @unchecked Sendable {
     func render(_ options: EnhancementOptions, maxDimension: CGFloat? = nil) -> CIImage {
         var image = source
         var adjustments = options.adjustments
-        if let rawURL, let developed = Self.developRAW(rawURL, exposure: adjustments.exposure * 2, maxDimension: maxDimension) {
+        let intensity = min(1, max(0, options.intensity))
+        // No RAW a exposição entra na revelação, já na dose pedida; não se aplica de novo depois.
+        if let rawURL, let developed = Self.developRAW(
+            rawURL, exposure: adjustments.exposure * 2 * intensity, maxDimension: maxDimension
+        ) {
             image = developed
-            // A exposição já entrou na revelação; não se aplica de novo.
             adjustments.exposure = 0
         }
+        let base = image
         if options.light {
             for filter in lightFilters {
                 filter.setValue(image, forKey: kCIInputImageKey)
@@ -236,6 +246,12 @@ final class PhotoEnhancer: @unchecked Sendable {
             }
         }
         image = adjustments.apply(to: image)
+        // A dose mistura o resultado com a imagem de partida.
+        if intensity < 1, options.hasTone {
+            image = base.applyingFilter("CIDissolveTransition", parameters: [
+                kCIInputTargetImageKey: image, kCIInputTimeKey: intensity,
+            ]).cropped(to: base.extent)
+        }
         if options.level {
             image = Self.straighten(image, degrees: tiltDegrees)
         }

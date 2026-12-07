@@ -14,6 +14,8 @@ struct SuggestedAdjustments: Codable, Equatable {
     var tint: Int
     var sharpness: Int
     var vignette: Int
+    /// Ausente em sugestões salvas por versões anteriores.
+    var fill: Int?
     var reason: String
 
     var adjustments: Adjustments {
@@ -21,7 +23,7 @@ struct SuggestedAdjustments: Codable, Equatable {
         return Adjustments(
             exposure: unit(exposure), contrast: unit(contrast), highlights: unit(highlights), shadows: unit(shadows),
             saturation: unit(saturation), vibrance: unit(vibrance), temperature: unit(temperature), tint: unit(tint),
-            sharpness: unit(sharpness), vignette: unit(vignette)
+            sharpness: unit(sharpness), vignette: unit(vignette), fill: unit(fill ?? 0)
         ).clamped()
     }
 
@@ -31,13 +33,15 @@ struct SuggestedAdjustments: Codable, Equatable {
     highlights: só de -100 a 0, negativo recupera áreas estouradas. shadows: positivo abre as sombras. \
     saturation. vibrance: como saturação, mas poupa a pele. temperature: positivo esquenta, negativo esfria. \
     tint: positivo puxa para o magenta, negativo para o verde. sharpness e vignette: de 0 a 100. \
+    fill: de 0 a 100, clareia só as regiões escuras da foto (pessoas contra a luz, palco) sem mexer nas claras; \
+    quando só uma parte da foto está escura, prefira fill a exposure ou shadows, que clareiam tudo e lavam o fundo. \
     Seja contido: a maioria das fotos pede valores entre -30 e 30, e muitas só precisam de dois ou três ajustes. \
     Preserve tons de pele naturais e não tente compensar o que edição não resolve (foco, tremido).
     """
 
     static let schema: [String: Any] = {
         var properties: [String: Any] = [:]
-        let names = ["exposure", "contrast", "highlights", "shadows", "saturation", "vibrance", "temperature", "tint", "sharpness", "vignette"]
+        let names = ["exposure", "contrast", "highlights", "shadows", "saturation", "vibrance", "temperature", "tint", "sharpness", "vignette", "fill"]
         for name in names { properties[name] = ["type": "integer"] }
         properties["reason"] = ["type": "string", "description": "O que os ajustes corrigem, em uma ou duas frases"]
         return [

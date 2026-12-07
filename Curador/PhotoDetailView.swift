@@ -43,13 +43,17 @@ struct PhotoDetailView: View {
     @AppStorage("confirmBeforeSending") private var confirmBeforeSending = true
     @State private var critique: PhotoCritique?
     @State private var isCritiquing = false
+    /// Etapa do pedido ao Claude: 1 avaliando, 2 conferindo o resultado, 0 parado.
+    @State private var claudeStep = 0
     @State private var failure: PresentedError?
     @State private var isConfirmingSend = false
     @State private var hasAPIKey = false
     @State private var showSliders = false
-    @State private var isRefining = false
-    @State private var isConfirmingRefine = false
+    /// De onde veio a proposta em exibição; `nil` enquanto nada foi escolhido.
+    @State private var proposal: ProposalSource?
     @State private var adjustmentNote: String?
+
+    private enum ProposalSource { case automatic, claude, manual }
 
     private var shownImage: NSImage? {
         showEnhanced && !options.isEmpty ? (enhanced ?? original) : original
@@ -88,7 +92,6 @@ struct PhotoDetailView: View {
                         metadataSection
                         Divider()
                         enhancementSection
-                        Divider()
                         critiqueSection
                     }
                     .padding(20)
@@ -132,13 +135,13 @@ struct PhotoDetailView: View {
         } message: {
             Text("A foto volta ao original da câmera. Edições anteriores feitas em outros apps não são recuperadas.")
         }
-        .confirmationDialog("Enviar esta foto para a Anthropic?", isPresented: $isConfirmingRefine) {
+        .confirmationDialog("Enviar esta foto para a Anthropic?", isPresented: $isConfirmingSend) {
             Button("Enviar") {
-                Task { await refineWithClaude() }
+                Task { await askClaude() }
             }
             Button("Cancelar", role: .cancel) {}
         } message: {
-            Text("Duas cópias reduzidas desta foto (original e resultado) serão enviadas à API da Anthropic para o Claude corrigir os ajustes. O uso é cobrado na sua conta da Anthropic.")
+            Text("Cópias reduzidas desta foto serão enviadas à API da Anthropic: primeiro a original, para o Claude avaliar e sugerir ajustes, e depois o resultado, para ele conferir e corrigir. São duas chamadas, cobradas na sua conta da Anthropic.")
         }
         .errorAlert($failure)
         .task(id: options) { await refreshPreview() }
@@ -227,7 +230,7 @@ struct PhotoDetailView: View {
                     Text("RAW").tag(true)
                 }
                 .pickerStyle(.segmented)
-                .disabled(isWorking)
+                .disabled(isWorking || isCritiquing)
                 .help("Esta foto tem uma versão RAW da câmera. Escolha de qual versão as melhorias partem.")
                 .onChange(of: useRAW) {
                     Task { await loadEnhancer() }
@@ -235,20 +238,95 @@ struct PhotoDetailView: View {
             }
 
             if let enhancer {
-                Toggle("Luz e cor", isOn: $options.light)
-                Toggle("Clarear áreas escuras", isOn: Binding(
-                    get: { options.adjustments.fill > 0 },
-                    set: { isOn in
-                        options.adjustments.fill = isOn ? 0.7 : 0
-                        showEnhanced = true
+                // 1. Quem sugere.
+                HStack(spacing: 8) {
+                    Button {
+                        proposeAutomatic(enhancer)
+                    } label: {
+                        Label("Automático", systemImage: "wand.and.stars")
+                            .frame(maxWidth: .infinity)
                     }
-                ))
-                .help("Para fotos contra a luz ou de palco: clareia as pessoas e as regiões escuras sem estourar o fundo. A intensidade fica em “Clarear escuros”, nos ajustes abaixo.")
-                Toggle(levelLabel(enhancer), isOn: $options.level)
-                    .disabled(enhancer.tiltDegrees == nil)
-                    .help("Confira no antes e depois: a detecção de inclinação pode errar, principalmente em ambientes internos")
-                Toggle(cropLabel(enhancer), isOn: $options.crop)
-                    .disabled(enhancer.cropRect == nil && options.customCrop == nil)
+                    .help("Luz, cor e corte sugeridos no próprio Mac, na hora e sem custo")
+
+                    Button {
+                        if confirmBeforeSending {
+                            isConfirmingSend = true
+                        } else {
+                            Task { await askClaude() }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            if isCritiquing { ProgressView().controlSize(.mini) } else { Image(systemName: "sparkles") }
+                            Text("Pedir ao Claude…")
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .disabled(!hasAPIKey)
+                    .help(hasAPIKey
+                        ? "O Claude avalia a foto, sugere luz, cor e corte, confere o próprio resultado e corrige. Envia a foto e é cobrado na sua conta da Anthropic."
+                        : "Adicione sua chave da API da Anthropic nos Ajustes para usar")
+                }
+                .disabled(isCritiquing || isWorking)
+
+                if !hasAPIKey {
+                    HStack(spacing: 4) {
+                        Text("O Claude precisa da sua chave da API.")
+                            .foregroundStyle(.secondary)
+                        SettingsLink { Text("Abrir Ajustes…") }
+                            .buttonStyle(.link)
+                    }
+                    .font(.caption)
+                }
+
+                if let claudeStatus {
+                    Text(claudeStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                // 2. Ver e dosar.
+                if !options.isEmpty {
+                    if let adjustmentNote {
+                        Text(adjustmentNote)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Picker("Comparar", selection: $showEnhanced) {
+                        Text("Original").tag(false)
+                        Text("Melhorada").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+
+                    VStack(spacing: 0) {
+                        HStack {
+                            Text("Intensidade")
+                            Spacer()
+                            Text(verbatim: "\(Int((options.intensity * 100).rounded()))%")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                        .font(.callout)
+                        Slider(value: Binding(
+                            get: { options.intensity },
+                            set: {
+                                options.intensity = $0
+                                showEnhanced = true
+                            }
+                        ), in: 0...1)
+                        .accessibilityLabel(Text("Intensidade"))
+                    }
+                    .disabled(!options.hasTone)
+                    .help("Dose de luz e cor: 100% aplica a proposta inteira, 0% deixa como o original. Não afeta o corte.")
+
+                    Toggle(cropLabel(enhancer), isOn: $options.crop)
+                        .disabled(enhancer.cropRect == nil && options.customCrop == nil)
+                    Toggle(levelLabel(enhancer), isOn: $options.level)
+                        .disabled(enhancer.tiltDegrees == nil)
+                        .help("Confira no antes e depois: a detecção de inclinação pode errar, principalmente em ambientes internos")
+                }
 
                 adjustmentControls
 
@@ -259,30 +337,28 @@ struct PhotoDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                if enhancer.hasForeignEdits {
-                    Label("Esta foto já foi editada em outro app. Salvar mantém o resultado, mas aquela edição deixa de poder ser desfeita separadamente.",
-                          systemImage: "info.circle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                // 3. Salvar.
+                if !options.isEmpty {
+                    if enhancer.hasForeignEdits {
+                        Label("Esta foto já foi editada em outro app. Salvar mantém o resultado, mas aquela edição deixa de poder ser desfeita separadamente.",
+                              systemImage: "info.circle")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 8) {
+                        Button("Descartar") { discardProposal() }
+                            .help("Volta ao original, sem nenhuma melhoria aplicada")
+                        Button {
+                            isConfirmingSave = true
+                        } label: {
+                            Text("Salvar no Fotos…")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .help("Grava como edição da foto; o original fica guardado e pode ser restaurado")
+                    }
+                    .disabled(isWorking || isCritiquing)
                 }
-
-                Picker("Comparar", selection: $showEnhanced) {
-                    Text("Original").tag(false)
-                    Text("Melhorada").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .disabled(options.isEmpty)
-
-                Button {
-                    isConfirmingSave = true
-                } label: {
-                    Text("Salvar no Fotos…")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(options.isEmpty || isWorking)
-                .help("Grava como edição da foto; o original fica guardado e pode ser restaurado")
             } else if let loadError {
                 Label(loadError, systemImage: "exclamationmark.triangle")
                     .font(.callout)
@@ -313,10 +389,10 @@ struct PhotoDetailView: View {
         }
     }
 
-    /// Estilos prontos e um controle deslizante por ajuste.
+    /// Estilos prontos e um controle deslizante por ajuste, para quem quer mexer na mão.
     @ViewBuilder
     private var adjustmentControls: some View {
-        DisclosureGroup("Ajustes finos", isExpanded: $showSliders) {
+        DisclosureGroup("Ajustar manualmente", isExpanded: $showSliders) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Estilos")
                     .font(.caption)
@@ -324,7 +400,7 @@ struct PhotoDetailView: View {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
                     ForEach(PhotoStyle.all) { style in
                         Button {
-                            apply(style.adjustments, note: style.summary)
+                            apply(style.adjustments, note: style.summary, source: .manual)
                         } label: {
                             Text(style.name)
                                 .frame(maxWidth: .infinity)
@@ -344,71 +420,108 @@ struct PhotoDetailView: View {
                     ))
                 }
 
-                HStack {
-                    Button("Zerar ajustes") {
-                        options.adjustments = Adjustments()
-                        adjustmentNote = nil
-                    }
-                    .disabled(options.adjustments.isNeutral)
-                    Spacer()
-                    if hasAPIKey {
-                        Button {
-                            if confirmBeforeSending {
-                                isConfirmingRefine = true
-                            } else {
-                                Task { await refineWithClaude() }
-                            }
-                        } label: {
-                            HStack(spacing: 4) {
-                                if isRefining { ProgressView().controlSize(.mini) }
-                                Text("Refinar com o Claude…")
-                            }
-                        }
-                        .disabled(options.adjustments.isNeutral || isRefining)
-                        .help("O Claude compara o original com o resultado e corrige os valores")
-                    }
+                Button("Zerar ajustes") {
+                    options.adjustments = Adjustments()
+                    if proposal != .automatic { adjustmentNote = nil }
                 }
+                .disabled(options.adjustments.isNeutral)
                 .controlSize(.small)
             }
             .padding(.top, 6)
         }
-        if let adjustmentNote {
-            Text(adjustmentNote)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Texto de andamento enquanto o Claude trabalha.
+    private var claudeStatus: String? {
+        switch claudeStep {
+        case 1: String(localized: "O Claude está avaliando a foto…")
+        case 2: String(localized: "O Claude está conferindo o resultado…")
+        default: nil
         }
     }
 
-    /// Troca os ajustes manuais. O automático sai para os dois não se somarem.
-    private func apply(_ adjustments: Adjustments, note: String?) {
+    /// Proposta feita no Mac: luz e cor automáticas e o corte sugerido, se houver.
+    private func proposeAutomatic(_ enhancer: PhotoEnhancer) {
+        options = EnhancementOptions(light: true, level: false, crop: enhancer.cropRect != nil)
+        proposal = .automatic
+        adjustmentNote = String(localized: "Luz e cor ajustadas automaticamente pelo macOS.")
+        showEnhanced = true
+    }
+
+    private func discardProposal() {
+        options = EnhancementOptions(light: false, level: false, crop: false)
+        proposal = nil
+        adjustmentNote = nil
+    }
+
+    /// Troca os ajustes de luz e cor. O automático sai para os dois não se somarem.
+    private func apply(_ adjustments: Adjustments, note: String?, source: ProposalSource) {
         options.adjustments = adjustments
         options.light = false
+        proposal = source
         adjustmentNote = note
         showEnhanced = true
-        showSliders = true
     }
 
-    private func refineWithClaude() async {
+    /// O Claude avalia a foto e sugere ajustes; depois vê o resultado desses ajustes e os corrige.
+    private func askClaude() async {
         guard let enhancer else { return }
-        isRefining = true
-        defer { isRefining = false }
-        // Compara só luz e cor: sem corte nem nivelamento, as duas imagens ficam alinhadas.
-        let plain = EnhancementOptions(light: false, level: false, crop: false)
-        var adjusted = plain
-        adjusted.adjustments = options.adjustments
-        let images = await Task.detached {
-            (enhancer.jpeg(plain, maxDimension: 1024), enhancer.jpeg(adjusted, maxDimension: 1024))
-        }.value
-        guard let before = images.0, let after = images.1 else {
-            failure = PresentedError(ClaudeError.imageUnavailable, title: String(localized: "Não foi possível refinar os ajustes"))
+        isCritiquing = true
+        claudeStep = 1
+        defer {
+            isCritiquing = false
+            claudeStep = 0
+        }
+        let result: PhotoCritique
+        do {
+            result = try await ClaudeCritic.critique(asset)
+        } catch {
+            failure = PresentedError(error, title: String(localized: "O pedido ao Claude falhou"))
             return
         }
-        do {
-            let refined = try await ClaudeCritic.refine(original: before, adjusted: after, current: options.adjustments)
-            apply(refined.adjustments, note: refined.reason)
-        } catch {
-            failure = PresentedError(error, title: String(localized: "Não foi possível refinar os ajustes"))
+        indexer.store.saveCritique(result, for: asset.localIdentifier, model: ClaudeCritic.model)
+        indexer.touch()
+        critique = result
+
+        var suggested = result.adjustments
+        // Segunda chamada: ele compara o original com o resultado e corrige. Só luz e cor, sem corte,
+        // para as duas imagens ficarem alinhadas.
+        if let first = suggested, !first.adjustments.isNeutral {
+            claudeStep = 2
+            let plain = EnhancementOptions(light: false, level: false, crop: false)
+            var adjusted = plain
+            adjusted.adjustments = first.adjustments
+            let images = await Task.detached {
+                (enhancer.jpeg(plain, maxDimension: 1024), enhancer.jpeg(adjusted, maxDimension: 1024))
+            }.value
+            if let before = images.0, let after = images.1 {
+                do {
+                    suggested = try await ClaudeCritic.refine(original: before, adjusted: after, current: first.adjustments)
+                } catch {
+                    // A primeira sugestão continua valendo; só a conferência falhou.
+                    Diagnostics.log("conferência do Claude falhou: \(error.localizedDescription)")
+                }
+            }
+        }
+
+        var next = EnhancementOptions(light: false, level: false, crop: false)
+        next.adjustments = suggested?.adjustments ?? Adjustments()
+        if let rect = result.crop.rect {
+            next.customCrop = rect
+            next.crop = true
+        }
+        // Ponto de partida contido: a direção costuma estar certa e a dose é que passa do ponto.
+        next.intensity = 0.7
+        options = next
+        proposal = .claude
+        showEnhanced = true
+        if next.isEmpty {
+            adjustmentNote = nil
+            status = String(localized: "O Claude não sugeriu mudanças para esta foto.")
+        } else {
+            status = nil
+            adjustmentNote = [suggested?.reason, result.crop.rect == nil ? nil : result.crop.reason]
+                .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
         }
     }
 
@@ -417,13 +530,14 @@ struct PhotoDetailView: View {
         return enhancer.cropRect == nil ? String(localized: "Corte (enquadramento já está bom)") : String(localized: "Corte sugerido")
     }
 
+    /// A avaliação do Claude, só para leitura; quem aplica as sugestões é “Pedir ao Claude”.
     @ViewBuilder
     private var critiqueSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Crítica do Claude")
-                .font(.headline)
-
-            if let critique {
+        if let critique {
+            Divider()
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Crítica do Claude")
+                    .font(.headline)
                 VStack(spacing: 10) {
                     ScoreBar(label: String(localized: "Geral"), value: Float(critique.overall))
                     ScoreBar(label: String(localized: "Composição"), value: Float(critique.composition))
@@ -435,75 +549,7 @@ struct PhotoDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 critiqueList(String(localized: "Pontos fortes"), items: critique.strengths, icon: "hand.thumbsup")
                 critiqueList(String(localized: "Para melhorar"), items: critique.improvements, icon: "wand.and.stars")
-
-                if let rect = critique.crop.rect {
-                    Toggle("Usar o corte do Claude", isOn: Binding(
-                        get: { options.customCrop != nil },
-                        set: { useIt in
-                            options.customCrop = useIt ? rect : nil
-                            if useIt {
-                                options.crop = true
-                                showEnhanced = true
-                            } else if enhancer?.cropRect == nil {
-                                options.crop = false
-                            }
-                        }
-                    ))
-                    .disabled(enhancer == nil)
-                }
-                Text(critique.crop.reason)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if let suggested = critique.adjustments {
-                    Button {
-                        apply(suggested.adjustments, note: suggested.reason)
-                    } label: {
-                        Text("Aplicar ajustes do Claude")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .disabled(enhancer == nil || suggested.adjustments.isNeutral)
-                    Text(suggested.adjustments.isNeutral ? String(localized: "O Claude não sugeriu ajustes de luz e cor.") : suggested.reason)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
-
-            if hasAPIKey {
-                Button {
-                    if confirmBeforeSending {
-                        isConfirmingSend = true
-                    } else {
-                        Task { await requestCritique() }
-                    }
-                } label: {
-                    HStack {
-                        if isCritiquing { ProgressView().controlSize(.small) }
-                        Text(critique == nil ? "Pedir crítica ao Claude…" : "Pedir de novo…")
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .disabled(isCritiquing)
-            } else {
-                Text("Para usar, adicione sua chave da API da Anthropic nos Ajustes.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                SettingsLink {
-                    Text("Abrir Ajustes…")
-                }
-            }
-
-        }
-        .confirmationDialog("Enviar esta foto para a Anthropic?", isPresented: $isConfirmingSend) {
-            Button("Enviar") {
-                Task { await requestCritique() }
-            }
-            Button("Cancelar", role: .cancel) {}
-        } message: {
-            Text("Uma cópia reduzida desta foto será enviada à API da Anthropic para o Claude avaliar. O uso é cobrado na sua conta da Anthropic.")
         }
     }
 
@@ -520,19 +566,6 @@ struct PhotoDetailView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-        }
-    }
-
-    private func requestCritique() async {
-        isCritiquing = true
-        defer { isCritiquing = false }
-        do {
-            let result = try await ClaudeCritic.critique(asset)
-            indexer.store.saveCritique(result, for: asset.localIdentifier, model: ClaudeCritic.model)
-            indexer.touch()
-            critique = result
-        } catch {
-            failure = PresentedError(error, title: String(localized: "A crítica do Claude falhou"))
         }
     }
 
@@ -562,11 +595,14 @@ struct PhotoDetailView: View {
         loadError = nil
         do {
             let loaded = try await PhotoEnhancer.load(asset, useRAW: useRAW)
-            // Nivelar fica desligado por padrão: a detecção de horizonte erra em ambientes internos.
-            options = EnhancementOptions(light: initialAdjustments == nil, level: false, crop: loaded.cropRect != nil)
-            if let initialAdjustments {
+            // A foto abre como está; as melhorias só entram quando alguém as pede.
+            options = EnhancementOptions(light: false, level: false, crop: false)
+            proposal = nil
+            adjustmentNote = nil
+            if let initialAdjustments, !initialAdjustments.isNeutral {
                 options.adjustments = initialAdjustments
-                showSliders = true
+                proposal = .manual
+                adjustmentNote = String(localized: "Tratamento do álbum deste momento.")
             }
             original = await Task.detached { loaded.preview(EnhancementOptions(light: false, level: false, crop: false)) }.value
             enhancer = loaded
@@ -610,6 +646,8 @@ struct PhotoDetailView: View {
             enhanced = nil
             if let reloaded = try? await PhotoEnhancer.load(asset) {
                 options = EnhancementOptions(light: false, level: false, crop: false)
+                proposal = nil
+                adjustmentNote = nil
                 original = await Task.detached { reloaded.preview(EnhancementOptions(light: false, level: false, crop: false)) }.value
                 self.enhancer = reloaded
             }

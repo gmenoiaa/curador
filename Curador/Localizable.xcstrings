@@ -301,16 +301,6 @@
         }
       }
     },
-    "A crítica do Claude falhou": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude's critique failed"
-          }
-        }
-      }
-    },
     "A crítica do Claude usa sua própria chave da API da Anthropic e é cobrada na sua conta. Crie uma chave em console.anthropic.com.": {
       "localizations": {
         "en": {
@@ -461,12 +451,12 @@
         }
       }
     },
-    "Ajustes finos": {
+    "Ajustar manualmente": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fine adjustments"
+            "value": "Adjust manually"
           }
         }
       }
@@ -581,16 +571,6 @@
         }
       }
     },
-    "Aplicar ajustes do Claude": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apply Claude's adjustments"
-          }
-        }
-      }
-    },
     "Aplicar o tratamento às fotos escolhidas?": {
       "localizations": {
         "en": {
@@ -689,6 +669,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Up to %lld downsized photos from this moment will be sent to the Anthropic API so Claude can suggest a title, along with the place, the date and the names you gave to people. Usage is billed to your Anthropic account."
+          }
+        }
+      }
+    },
+    "Automático": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
           }
         }
       }
@@ -799,16 +789,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lift darks"
-          }
-        }
-      }
-    },
-    "Clarear áreas escuras": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brighten dark areas"
           }
         }
       }
@@ -1043,6 +1023,26 @@
         }
       }
     },
+    "Cópias reduzidas desta foto serão enviadas à API da Anthropic: primeiro a original, para o Claude avaliar e sugerir ajustes, e depois o resultado, para ele conferir e corrigir. São duas chamadas, cobradas na sua conta da Anthropic.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reduced copies of this photo will be sent to the Anthropic API: first the original, for Claude to assess and suggest adjustments, then the result, for Claude to check and correct. That is two calls, billed to your Anthropic account."
+          }
+        }
+      }
+    },
+    "Descartar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
     "Desfaz a junção do momento selecionado": {
       "localizations": {
         "en": {
@@ -1073,12 +1073,12 @@
         }
       }
     },
-    "Duas cópias reduzidas desta foto (original e resultado) serão enviadas à API da Anthropic para o Claude corrigir os ajustes. O uso é cobrado na sua conta da Anthropic.": {
+    "Dose de luz e cor: 100% aplica a proposta inteira, 0% deixa como o original. Não afeta o corte.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Two downsized copies of this photo (original and result) will be sent to the Anthropic API so Claude can correct the adjustments. Usage is billed to your Anthropic account."
+            "value": "Amount of light and color: 100% applies the whole proposal, 0% leaves the original. Does not affect the crop."
           }
         }
       }
@@ -1483,6 +1483,16 @@
         }
       }
     },
+    "Intensidade": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intensity"
+          }
+        }
+      }
+    },
     "JPEG": {
       "localizations": {
         "en": {
@@ -1559,6 +1569,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Light and color"
+          }
+        }
+      }
+    },
+    "Luz e cor ajustadas automaticamente pelo macOS.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light and color adjusted automatically by macOS."
+          }
+        }
+      }
+    },
+    "Luz, cor e corte sugeridos no próprio Mac, na hora e sem custo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light, color and crop suggested on this Mac, instantly and at no cost"
           }
         }
       }
@@ -1994,16 +2024,6 @@
         }
       }
     },
-    "Não foi possível refinar os ajustes": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not refine the adjustments"
-          }
-        }
-      }
-    },
     "Não foi possível salvar a chave.": {
       "localizations": {
         "en": {
@@ -2054,12 +2074,12 @@
         }
       }
     },
-    "O Claude compara o original com o resultado e corrige os valores": {
+    "O Claude avalia a foto, sugere luz, cor e corte, confere o próprio resultado e corrige. Envia a foto e é cobrado na sua conta da Anthropic.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude compares the original with the result and corrects the values"
+            "value": "Claude assesses the photo, suggests light, color and crop, checks its own result and corrects it. Sends the photo and is billed to your Anthropic account."
           }
         }
       }
@@ -2084,6 +2104,26 @@
         }
       }
     },
+    "O Claude está avaliando a foto…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude is assessing the photo…"
+          }
+        }
+      }
+    },
+    "O Claude está conferindo o resultado…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude is checking the result…"
+          }
+        }
+      }
+    },
     "O Claude está escolhendo entre %lld fotos…": {
       "localizations": {
         "en": {
@@ -2094,12 +2134,22 @@
         }
       }
     },
-    "O Claude não sugeriu ajustes de luz e cor.": {
+    "O Claude não sugeriu mudanças para esta foto.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Claude suggested no light or color adjustments."
+            "value": "Claude suggested no changes for this photo."
+          }
+        }
+      }
+    },
+    "O Claude precisa da sua chave da API.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude needs your API key."
           }
         }
       }
@@ -2200,6 +2250,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The Photos database has a format Curador does not recognize (%@). It may have changed in this version of macOS."
+          }
+        }
+      }
+    },
+    "O pedido ao Claude falhou": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The request to Claude failed"
           }
         }
       }
@@ -2324,32 +2384,12 @@
         }
       }
     },
-    "Para fotos contra a luz ou de palco: clareia as pessoas e as regiões escuras sem estourar o fundo. A intensidade fica em “Clarear escuros”, nos ajustes abaixo.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "For backlit or stage photos: brightens people and dark regions without blowing out the background. The strength is under “Lift darks”, in the adjustments below."
-          }
-        }
-      }
-    },
     "Para melhorar": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "To improve"
-          }
-        }
-      }
-    },
-    "Para usar, adicione sua chave da API da Anthropic nos Ajustes.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To use this, add your Anthropic API key in Settings."
           }
         }
       }
@@ -2375,22 +2415,12 @@
         }
       }
     },
-    "Pedir crítica ao Claude…": {
+    "Pedir ao Claude…": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask Claude for a critique…"
-          }
-        }
-      }
-    },
-    "Pedir de novo…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask again…"
+            "value": "Ask Claude…"
           }
         }
       }
@@ -2582,16 +2612,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Curador's recognition"
-          }
-        }
-      }
-    },
-    "Refinar com o Claude…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Refine with Claude…"
           }
         }
       }
@@ -3179,6 +3199,16 @@
         }
       }
     },
+    "Tratamento do álbum deste momento.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This moment's album treatment."
+          }
+        }
+      }
+    },
     "Tratamento do álbum: %@": {
       "localizations": {
         "en": {
@@ -3209,16 +3239,6 @@
         }
       }
     },
-    "Uma cópia reduzida desta foto será enviada à API da Anthropic para o Claude avaliar. O uso é cobrado na sua conta da Anthropic.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A downsized copy of this photo will be sent to the Anthropic API for Claude to evaluate. Usage is billed to your Anthropic account."
-          }
-        }
-      }
-    },
     "Uma linha sobre o que foi este momento. O Claude usa como contexto na curadoria e no título.": {
       "localizations": {
         "en": {
@@ -3235,16 +3255,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use the best of each scene"
-          }
-        }
-      }
-    },
-    "Usar o corte do Claude": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use Claude's crop"
           }
         }
       }
@@ -3355,6 +3365,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "View"
+          }
+        }
+      }
+    },
+    "Volta ao original, sem nenhuma melhoria aplicada": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to the original, with no enhancement applied"
           }
         }
       }
