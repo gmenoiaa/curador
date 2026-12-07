@@ -75,6 +75,17 @@ enum PhotoScorer {
         )
     }
 
+    /// Estrelas (1 a 5) que correspondem a uma nota de 0 a 10, para gravar no Fotos.
+    static func stars(for score: Float) -> Int {
+        switch score {
+        case 8.5...: 5
+        case 7.5...: 4
+        case 6.5...: 3
+        case 5.5...: 2
+        default: 1
+        }
+    }
+
     /// Versão das medidas (enquadramento, rostos). Ao mudar, as notas salvas são descartadas e refeitas.
     static let measurementVersion = 2
     /// Versão da calibração abaixo; ao mudar, as notas salvas são recalculadas das medidas brutas.

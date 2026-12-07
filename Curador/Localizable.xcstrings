@@ -91,6 +91,16 @@
         }
       }
     },
+    "%lld ainda não têm nota e ficaram de fora.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld have no score yet and were left out."
+          }
+        }
+      }
+    },
     "%lld cenas em %lld fotos": {
       "localizations": {
         "en": {
@@ -141,12 +151,32 @@
         }
       }
     },
+    "%lld foto(s) receberam estrelas no Fotos.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photo(s) received stars in Photos."
+          }
+        }
+      }
+    },
     "%lld foto(s) salva(s) em “%@”.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld photo(s) saved in “%@”."
+          }
+        }
+      }
+    },
+    "%lld foto(s) voltaram a ficar sem estrelas no Fotos.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld photo(s) are back to no stars in Photos."
           }
         }
       }
@@ -207,6 +237,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld merged"
+          }
+        }
+      }
+    },
+    "%lld já tinham estrelas suas e foram mantidas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld already had your own stars and were kept."
           }
         }
       }
@@ -357,6 +397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sharpness is now measured only in the in-focus regions, so intentionally blurred backgrounds are not penalized. Rescores photos measured the old way, from newest to oldest. It may take hours; you can pause and resume later."
+          }
+        }
+      }
+    },
+    "A nota de cada uma das %lld foto(s) selecionadas vira de 1 a 5 estrelas no Fotos: 8,5 ou mais são 5 estrelas; 7,5 são 4; 6,5 são 3; 5,5 são 2; abaixo disso, 1. Vale a nota do Claude quando houver. Fotos sem nota e fotos que já têm estrelas dadas por você não são alteradas. Com o iCloud ligado, a mudança pode ir para os seus outros aparelhos.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The score of each of the %lld selected photo(s) becomes 1 to 5 stars in Photos: 8.5 or more is 5 stars; 7.5 is 4; 6.5 is 3; 5.5 is 2; below that, 1. Claude's score is used when there is one. Photos with no score and photos that already have stars you gave are not changed. With iCloud on, the change may reach your other devices."
           }
         }
       }
@@ -1153,6 +1203,16 @@
         }
       }
     },
+    "Entre as fotos selecionadas, as que receberam estrelas do Curador voltam a ficar sem classificação. Estrelas que você deu ou mudou à mão no Fotos são mantidas.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Among the selected photos, those that received stars from Curador go back to unrated. Stars you gave or changed by hand in Photos are kept."
+          }
+        }
+      }
+    },
     "Enviar": {
       "localizations": {
         "en": {
@@ -1279,6 +1339,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Styles"
+          }
+        }
+      }
+    },
+    "Estrelas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stars"
+          }
+        }
+      }
+    },
+    "Estrelas gravadas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stars written"
+          }
+        }
+      }
+    },
+    "Estrelas removidas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stars removed"
           }
         }
       }
@@ -1493,12 +1583,62 @@
         }
       }
     },
+    "Grava a nota das fotos selecionadas como estrelas (1 a 5) no Fotos, ou remove as que o Curador gravou": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writes the score of the selected photos as stars (1 to 5) in Photos, or removes the ones Curador wrote"
+          }
+        }
+      }
+    },
     "Grava como edição da foto; o original fica guardado e pode ser restaurado": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Saves as an edit of the photo; the original is kept and can be restored"
+          }
+        }
+      }
+    },
+    "Gravando estrelas…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writing stars…"
+          }
+        }
+      }
+    },
+    "Gravar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write"
+          }
+        }
+      }
+    },
+    "Gravar estrelas no Fotos?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write stars to Photos?"
+          }
+        }
+      }
+    },
+    "Gravar estrelas no Fotos…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write stars to Photos…"
           }
         }
       }
@@ -2044,6 +2184,16 @@
         }
       }
     },
+    "Não foi possível gravar as estrelas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not write the stars"
+          }
+        }
+      }
+    },
     "Não foi possível ler a biblioteca do Fotos (%@). Ela precisa estar na pasta Imagens.": {
       "localizations": {
         "en": {
@@ -2060,6 +2210,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "The photo could not be prepared for sending."
+          }
+        }
+      }
+    },
+    "Não foi possível remover as estrelas": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not remove the stars"
           }
         }
       }
@@ -2656,12 +2816,32 @@
         }
       }
     },
+    "Remover as estrelas gravadas pelo Curador?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove the stars written by Curador?"
+          }
+        }
+      }
+    },
     "Remover dos favoritos": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Remove from Favorites"
+          }
+        }
+      }
+    },
+    "Remover estrelas do Curador…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Curador's stars…"
           }
         }
       }

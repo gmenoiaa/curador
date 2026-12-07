@@ -81,6 +81,54 @@ final class PhotoLibrary: NSObject, PHPhotoLibraryChangeObserver {
         for asset in assets { favoriteChanges[asset.localIdentifier] = value }
     }
 
+    /// A classificação por estrelas do Fotos só existe a partir do macOS 27.
+    static var supportsRatings: Bool {
+        if #available(macOS 27, *) { true } else { false }
+    }
+
+    /// Grava estrelas (1 a 5) no Fotos. `previous` são as que o próprio Curador gravou antes: essas
+    /// podem ser atualizadas; as demais estrelas já existentes (dadas à mão) ficam como estão.
+    /// Devolve o que foi gravado e quantas fotos foram puladas por já terem estrelas.
+    func setRatings(_ stars: [String: Int], previous: [String: Int]) async throws -> (written: [String: Int], kept: Int) {
+        guard #available(macOS 27, *) else { return ([:], 0) }
+        var changes: [(asset: PHAsset, rating: PHAsset.Rating, stars: Int)] = []
+        var kept = 0
+        for asset in assets(withIdentifiers: Set(stars.keys)) {
+            let id = asset.localIdentifier
+            guard let value = stars[id], let rating = PHAsset.Rating(rawValue: value) else { continue }
+            let current = asset.rating.rawValue
+            if current != 0, current != previous[id] {
+                kept += 1
+            } else if current != value {
+                changes.append((asset, rating, value))
+            }
+        }
+        var written: [String: Int] = [:]
+        // Em lotes, para uma seleção grande não virar uma única mudança gigante.
+        for start in stride(from: 0, to: changes.count, by: 500) {
+            let batch = Array(changes[start..<min(start + 500, changes.count)])
+            try await PHPhotoLibrary.shared().performChanges {
+                for change in batch { PHAssetChangeRequest(for: change.asset).rating = change.rating }
+            }
+            for change in batch { written[change.asset.localIdentifier] = change.stars }
+        }
+        return (written, kept)
+    }
+
+    /// Remove as estrelas que o Curador gravou. Fotos cuja classificação foi mudada depois, à mão,
+    /// não são tocadas. Devolve as fotos que ficaram sem estrelas.
+    func clearRatings(written: [String: Int]) async throws -> Set<String> {
+        guard #available(macOS 27, *), let unset = PHAsset.Rating(rawValue: 0) else { return [] }
+        let targets = assets(withIdentifiers: Set(written.keys)).filter { $0.rating.rawValue == written[$0.localIdentifier] }
+        for start in stride(from: 0, to: targets.count, by: 500) {
+            let batch = Array(targets[start..<min(start + 500, targets.count)])
+            try await PHPhotoLibrary.shared().performChanges {
+                for asset in batch { PHAssetChangeRequest(for: asset).rating = unset }
+            }
+        }
+        return Set(targets.map(\.localIdentifier))
+    }
+
     private func startObservingAndLoad() {
         if !isObserving {
             PHPhotoLibrary.shared().register(self)

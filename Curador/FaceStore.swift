@@ -77,6 +77,7 @@ final class FaceStore: @unchecked Sendable {
         CREATE TABLE IF NOT EXISTS moment_titles (moment_id TEXT PRIMARY KEY, title TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS moment_notes (moment_id TEXT PRIMARY KEY, note TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS critiques (asset_id TEXT PRIMARY KEY, json BLOB NOT NULL, model TEXT, created REAL);
+        CREATE TABLE IF NOT EXISTS photos_ratings (asset_id TEXT PRIMARY KEY, stars INTEGER NOT NULL);
         """)
         // Versões antigas da tabela de notas não guardavam as medidas brutas.
         let hasRaw = !query("SELECT 1 FROM pragma_table_info('scores') WHERE name = 'raw_aesthetics'") { _ in 1 }.isEmpty
@@ -331,6 +332,33 @@ final class FaceStore: @unchecked Sendable {
     // MARK: - Críticas do Claude
 
     /// Nota geral que o Claude deu a cada foto já criticada.
+    // MARK: - Estrelas gravadas no Fotos
+
+    /// Registra as estrelas que o Curador gravou no Fotos, para poder removê-las depois.
+    func saveWrittenRatings(_ stars: [String: Int]) {
+        transaction {
+            for (id, value) in stars {
+                run("INSERT OR REPLACE INTO photos_ratings (asset_id, stars) VALUES (?, ?)", [id, value])
+            }
+        }
+    }
+
+    /// As estrelas que o Curador gravou, entre as fotos dadas.
+    func writtenRatings(among ids: Set<String>) -> [String: Int] {
+        var result: [String: Int] = [:]
+        _ = query("SELECT asset_id, stars FROM photos_ratings") {
+            let id = Self.text($0, 0)
+            if ids.contains(id) { result[id] = Int(sqlite3_column_int($0, 1)) }
+        }
+        return result
+    }
+
+    func forgetWrittenRatings(_ ids: Set<String>) {
+        transaction {
+            for id in ids { run("DELETE FROM photos_ratings WHERE asset_id = ?", [id]) }
+        }
+    }
+
     func critiqueScores() -> [String: Float] {
         var scores: [String: Float] = [:]
         _ = query("SELECT asset_id, json FROM critiques") { statement in
